@@ -1,0 +1,8 @@
+/**
+ * The menu. Not shipped: add your own.
+ *
+ * Structure only: the role and the contract of this part. The implementation is not
+ * included in this distribution; build your own behind these types (see docs/SELF_HOSTED_STRUCTURE.md).
+ */
+
+export const TOOL_GROUPS: Record<string, string[]> = {};
