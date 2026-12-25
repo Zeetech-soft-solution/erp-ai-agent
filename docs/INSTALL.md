@@ -16,7 +16,7 @@ each step and what to do when something doesn't come up cleanly.
 | Backend database | Postgres + `pgvector` — context memory, interaction logs, settings | your Postgres instance |
 | Admin console | React/Vite app — settings, user credentials, policy documents | `:5173` |
 | Agent app | React/Vite app — the end-user chat/agent UI | `:5174` |
-| ERP connector | Optional. ERPNext ships as the reference connector; for another system, write its connector (`backend/src/sap/README.md`) | your ERP instance, if any |
+| ERP connector | Optional. ERPNext ships as the reference connector; for another system, write its connector (`docs/CONNECTORS.md`) | your ERP instance, if any |
 
 The agent runs and is fully testable **without** a real ERP connected — see
 [Step 3](#step-3-connect-an-erp-system-optional) for why that step is optional and what a
@@ -174,7 +174,7 @@ versa; back up both if you want a full restore point for the whole stack.
 ### Connecting a different ERP later
 
 Swapping in a different business system (SAP, or anything else) means writing one new
-`SystemConnector` implementation — `sap/README.md` in this repo has the checklist. Nothing
+`SystemConnector` implementation — `docs/CONNECTORS.md` has the steps. Nothing
 in `core/`, `modules/`, or either frontend needs to change; this repo
 ships the ERPNext one.
 

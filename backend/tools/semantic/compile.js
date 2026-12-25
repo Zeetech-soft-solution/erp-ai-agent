@@ -191,7 +191,7 @@ function compile(root) {
   });
 
   // ---- the ERP's bindings
-  const ERP = "semantic/erpnext";
+  const ERP = "semantic/erpnext"; // another system: its own folder (docs/CONNECTORS.md)
   const erp = read(`${ERP}/manifest.yaml`, S("bindings-manifest"));
   const bindings = {};
   const links = {};
@@ -243,11 +243,14 @@ function compile(root) {
 
   const documentTools = new Set(configs.flatMap((c) => c.operations.map((op) => `${c.toolPrefix}.${op}`)));
   const reportTools = new Set(reportConfigs.map((r) => `${r.module}.report.${r.reportKey}`));
+  const agentTools = new Set(["agents.parallel", ...agents.map((a) => `agent.${a.name}`)]);
+  const processTools = new Set(processes.flatMap((p) => p.transitions.map((t) => `${p.key}.${t.action}`)));
+  const known = (t) => [documentTools, reportTools, agentTools, processTools].some((set) => set.has(t));
   const roles = {};
   for (const f of yamlIn(`${ERP}/roles`)) {
     const file = `${ERP}/roles/${f}`;
     const r = read(file, S("role"));
-    for (const t of r.tools || []) if (t !== "*" && !documentTools.has(t) && !reportTools.has(t)) problems.push(`${file}: "${t}" is not a tool of the model`);
+    for (const t of r.tools || []) if (t !== "*" && !known(t)) problems.push(`${file}: "${t}" is not a tool of the model`);
     roles[r.role] = r.tools || [];
   }
 

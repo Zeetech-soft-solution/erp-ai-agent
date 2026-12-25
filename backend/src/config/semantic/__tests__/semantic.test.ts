@@ -69,7 +69,7 @@ describe("the build", () => {
 });
 
 describe("the examples in the documents", () => {
-  it("build: the rules of semantic/README.md and the process of docs/ARCHITECTURE.md", () => {
+  it("build: the rules of semantic/README.md, the agent of agent/README.md and the process of docs/ARCHITECTURE.md", () => {
     const example = (file: string, start: string) =>
       fs.readFileSync(path.join(ROOT, file), "utf8").replace(/\r\n/g, "\n").split("```yaml\n").find((b) => b.startsWith(start))!.split("```")[0];
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "semantic-"));
@@ -84,7 +84,11 @@ describe("the examples in the documents", () => {
     change("semantic/model/manifest.yaml", "processes: []", "processes: [ order_release ]");
     fs.mkdirSync(path.join(root, "semantic/model/processes"), { recursive: true });
     fs.writeFileSync(path.join(root, "semantic/model/processes/order_release.yaml"), example("../docs/ARCHITECTURE.md", "name: order_release"));
-    expect(compile(root).problems).toEqual([]);
+    fs.writeFileSync(path.join(root, "agent/agents/orders.yaml"), example("agent/README.md", "name: orders"));
+    change("semantic/erpnext/roles/sales_user.yaml", "tools:", "tools:\n  - agent.orders\n  - order_release.hold");
+    const built = compile(root);
+    expect(built.problems).toEqual([]);
+    expect(built.files["src/config/semantic/model.generated.ts"]).toContain("Open sales orders and invoices of a customer.");
     fs.rmSync(root, { recursive: true, force: true });
   });
 });

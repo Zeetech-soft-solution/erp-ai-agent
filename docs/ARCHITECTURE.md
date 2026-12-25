@@ -249,7 +249,7 @@ erpnext/erpnextConnector.ts <- implements SystemConnector using the two
                            files above; the ONLY file that knows
                            ERPNext's JSON shape
 
-sap/README.md             <- checklist for adding sap/entityMap.ts +
+docs/CONNECTORS.md        <- the steps for adding semantic/sap/ +
                            sap/sapConnector.ts later — same shape,
                            zero changes anywhere else
 ```

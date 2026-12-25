@@ -3,6 +3,9 @@
 A role-based AI agent for one company's ERP: free, open source, self-hosted. One server, connected directly to your own
 ERP, every call made as the signed-in person.
 
+Its purpose is to show the basic structure of a modern enterprise agent, clearly enough to learn from and to evolve into
+your own automation.
+
 The business is described once, in YAML, in a **semantic model**. The tools, the keywords that find them, the ERP mapping
 and the role permissions are built from it. The engine knows no document, no ERP field and no business rule.
 
@@ -12,20 +15,42 @@ file, not code.
 
 - The semantic model: [`backend/semantic/README.md`](backend/semantic/README.md)
 - Specialist agents and delegation: [`backend/agent/README.md`](backend/agent/README.md)
+- Connect your server, or another system: [`docs/CONNECTORS.md`](docs/CONNECTORS.md)
 - What is built and what is structure only: [`docs/SELF_HOSTED_STRUCTURE.md`](docs/SELF_HOSTED_STRUCTURE.md)
 - Prompts to try: [`docs/SAMPLE_PROMPTS.md`](docs/SAMPLE_PROMPTS.md)
 
-## Screenshots
-
-Agent output against an ERPNext instance with more documents and reports in its model than the sample:
-
-| Outstanding invoice aging | Multi-chart dashboard (pie + bar + line) |
-|---|---|
-| ![Outstanding customer invoice aging report, listing overdue customers with amounts and days overdue](docs/screenshots/accounting-aging-report.jpg) | ![A composed sales dashboard: a pie chart of quotations by status, a bar chart of sales orders by status, and a line chart of monthly sales invoice totals, all generated from one request](docs/screenshots/pro-chart-dashboard.jpg) |
-
 📘 **Guide:** [How to build an enterprise AI agent](https://noviz.in/how-to-build-enterprise-ai-agent.html) — the full architecture this agent implements: connectors, tools, permissions, tool selection, prompt layers, RAG, the analytics engine, workflows and production operations, with code from this repository.
 
-📝 **Write-up:** [AI Agents in the Enterprise: Building Smarter ERP Dashboards with Purpose-Built Tools](https://dev.to/tajdin_k_27861e95a3d49baa/-1k1) — the architecture behind the dashboard screenshot: fetch/shape/render as three separate, composable tools instead of one model call doing everything.
+📝 **Write-up:** [AI Agents in the Enterprise: Building Smarter ERP Dashboards with Purpose-Built Tools](https://dev.to/tajdin_k_27861e95a3d49baa/-1k1) — the architecture behind a dashboard: fetch/shape/render as three separate, composable tools instead of one model call doing everything.
+
+## Two structures: this repository and Noviz AI
+
+This repository is independent and stands alone: one company runs it on its own server, with its own ERP, its own
+database and the language model it chooses. It needs nothing from Noviz.
+
+Noviz AI is our hosted platform. It is shared by many companies, each a separate tenant, and has its own language model.
+
+| | This repository | Noviz AI |
+|---|---|---|
+| Serves | one company | many companies, each its own tenant |
+| Runs on | your server | our platform |
+| Language model | any you connect | its own, Noviz LLM |
+| Reaches the ERP | directly, through a connector | through an add-in inside the ERP |
+| Specialist agents | in the same server | services of their own |
+| Semantic model | four sample documents, yours to extend | full, for each supported ERP |
+
+```
+This repository                     Noviz AI
+
+your people                         people of company A, B, C ...
+     |                                   |
+agent server                        add-in in each company's ERP
+     |-- semantic model                  |
+     |-- specialist agents          shared platform, one tenant per company
+     |-- your language model             |-- semantic model of each ERP
+     |                                   |-- specialist agent services
+your ERP                                 |-- Noviz LLM
+```
 
 ## What's in the box
 
@@ -63,7 +88,8 @@ Agent output against an ERPNext instance with more documents and reports in its 
 
 Write `src/<system>/<system>Connector.ts` implementing `SystemConnector`, and its bindings in `semantic/<system>/`, in the
 same shape as `semantic/erpnext/`. Register the connector in `config/system.config.ts` and set `SYSTEM_PROVIDER`. The
-model, the engine, every module and both frontends stay as they are. `backend/src/sap/README.md` has the checklist.
+model, the engine, every module and both frontends stay as they are. The steps, with
+ERPNext as the example: `docs/CONNECTORS.md`.
 
 ## License
 

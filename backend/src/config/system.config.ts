@@ -7,7 +7,7 @@ import { appConfig } from "./app.config";
  * Adding a second business system tomorrow — SAP, a healthcare EMR, a
  * banking core, a logistics TMS, anything with entities/roles/workflows —
  * is: write <system>/xConnector.ts implementing SystemConnector (see
- * sap/README.md for the checklist), add it to PROVIDERS below, flip
+ * docs/CONNECTORS.md for the steps), add it to PROVIDERS below, flip
  * SYSTEM_PROVIDER in .env. Every module, the gateway, roles, the
  * reasoning engine, and the workflow engine never change — they only
  * ever import `systemConnector` from here.

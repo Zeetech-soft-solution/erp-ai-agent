@@ -4,6 +4,9 @@ An AI agent for ERP that a business can trust with real work: it reasons in plai
 language, works through the ERP's own documents, workflows and permissions, and never
 acts outside them.
 
+The purpose of this repository is to show the basic structure of such an agent, to learn from and to evolve into your own
+automation. It is independent: one company, one server. How it differs from the hosted Noviz AI is in the `README.md`.
+
 This page is the design of the whole agent. Most of it is built in this repository: the semantic model, the tools, the
 question loop, the specialist agents, analytics, reports, the knowledge base and the log. Parts marked *structure only*
 below hold the file, its role and its types; their implementation is yours to write. No prompt or rule text is included.
