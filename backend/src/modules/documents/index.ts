@@ -1,5 +1,5 @@
 import { MCPModule } from "../../core/types";
-import { SCANNED_DOCUMENT_RULES } from "../../systemPrompt/core/scannedDocuments";
+import { SCANNED_DOCUMENT_RULES } from "../../systemPrompt/blocks";
 
 /**
  * Hand-written, cross-cutting module: PDF generation applies to ANY

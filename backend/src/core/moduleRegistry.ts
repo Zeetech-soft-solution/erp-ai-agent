@@ -20,14 +20,6 @@ class ModuleRegistry {
     this.modules.set(module.name, module);
   }
 
-  // Test-only escape hatch: this registry is a real module-level
-  // singleton, shared for the lifetime of one process (one jest test
-  // FILE, since bootstrapModules() never runs in tests — see
-  // relayReasoningEngine.test.ts's own "moduleRegistry starts empty"
-  // tests). A test that needs a real registered fixture tool must undo
-  // it afterward or it silently pollutes every later test in the same
-  // file that assumes an empty registry. Production code never calls
-  // this — modules are registered once at boot and never removed.
   unregister(name: string) {
     this.modules.delete(name);
   }

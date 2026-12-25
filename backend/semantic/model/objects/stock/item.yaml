@@ -1,0 +1,8 @@
+name: item
+domain: stock
+ai_context:
+  synonyms: [ items, product, products ]
+fields: [ id, display_name, group, uom, disabled ]
+actions:
+  operations: [ list, get ]
+rules: []

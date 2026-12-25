@@ -1,0 +1,11 @@
+role: Sales User
+tools:
+  - customer.list
+  - customer.get
+  - item.list
+  - item.get
+  - sales_order.list
+  - sales_order.get
+  - sales_order.create
+  - sales_invoice.list
+  - sales_invoice.get

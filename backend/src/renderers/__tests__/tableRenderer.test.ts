@@ -60,14 +60,6 @@ describe("table renderer — clickable row id", () => {
     expect(html).not.toContain('data-action="Show full details of Acme Corp"');
   });
 
-  // Real, live-found bug (2026-08-24, interaction_log 6a3b615a and
-  // others): a real "Show full details of Aditya Components & Co" click
-  // made the model try tools.search, then communication.get — both wrong
-  // guesses — before finally landing on customer.list, because the
-  // action text alone gave zero indication this was a customer record.
-  // DisplayIntent.entityKey lets the caller (relayReasoningEngine.ts's
-  // renderGroupsPage) supply the real category so the very next turn's
-  // own prompt already says what kind of record this is.
   it("embeds intent.entityKey into the action text for a grouped/joined table's own 'key' column", () => {
     const html = rendererRegistry.render(
       "table",

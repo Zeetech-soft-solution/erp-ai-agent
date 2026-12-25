@@ -1,0 +1,8 @@
+object: item
+native: Item
+fields:
+  id: name
+  display_name: item_name
+  group: item_group
+  uom: stock_uom
+  disabled: disabled

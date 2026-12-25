@@ -16,7 +16,7 @@ each step and what to do when something doesn't come up cleanly.
 | Backend database | Postgres + `pgvector` — context memory, interaction logs, settings | your Postgres instance |
 | Admin console | React/Vite app — settings, user credentials, policy documents | `:5173` |
 | Agent app | React/Vite app — the end-user chat/agent UI | `:5174` |
-| ERP connector | Optional. ERPNext ships as the reference connector; other systems (SAP, etc.) are a Pro-tier custom-connector engagement | your ERP instance, if any |
+| ERP connector | Optional. ERPNext ships as the reference connector; for another system, write its connector (`backend/src/sap/README.md`) | your ERP instance, if any |
 
 The agent runs and is fully testable **without** a real ERP connected — see
 [Step 3](#step-3-connect-an-erp-system-optional) for why that step is optional and what a
@@ -103,7 +103,7 @@ connector in this repo** and is the only one implemented out of the box today.
 You can skip this step entirely and still run the full install through
 [Step 6](#step-6-test-with-a-demo-install) — the backend, database, admin console, and
 agent app all come up fine with no ERP connected; you just won't be able to log in as an
-ERPNext user or call ERPNext-backed tools (`crm.list_leads`, `opportunity.list`, etc.)
+ERPNext user or call ERPNext-backed tools (`customer.list`, `sales_order.list`, etc.)
 until this step is done.
 
 ### 3a. Using your own ERPNext instance
@@ -138,8 +138,8 @@ framework setup needed. A Frappe Cloud trial site works the same way if you'd ra
 self-host.
 
 Once you have an instance, either enter a handful of test records by hand — a **Sales
-User** and a few **Lead**/**Opportunity** records is enough to exercise this tier's CRM
-module (see [Step 6](#step-6-test-with-a-demo-install)) — or import ERPNext's own demo
+User** and a few **Customer**/**Sales Order** records is enough to try the
+sample documents (see [Step 6](#step-6-test-with-a-demo-install)) — or import ERPNext's own demo
 data if your version ships one, as a faster starting point.
 
 **Backing up and restoring** the ERPNext data you build up (so a bad experiment or a
@@ -175,9 +175,8 @@ versa; back up both if you want a full restore point for the whole stack.
 
 Swapping in a different business system (SAP, or anything else) means writing one new
 `SystemConnector` implementation — `sap/README.md` in this repo has the checklist. Nothing
-in `core/`, `modules/`, or either frontend needs to change; that's a Pro-tier custom
-connector engagement, not something this repo ships pre-built. Reach out to
-**support@noviz.in** if that's what you need.
+in `core/`, `modules/`, or either frontend needs to change; this repo
+ships the ERPNext one.
 
 ### 3c. Knowledge base and Python analytics (optional)
 
@@ -249,13 +248,10 @@ completed Step 3) ERPNext — actually works end to end.
 1. In ERPNext, create one user with the **Sales User** role, and a few **Lead**/
    **Opportunity** records so there's something for the agent to find.
 2. Sign in to the agent app (`:5174`) as that user.
-3. Ask it things like **"show me our leads"**, **"how many open leads do we have"**, or
-   **"break down opportunity value by territory."** You should get real answers and a
-   rendered table back — this is the CRM module (leads, contacts, opportunities, customers,
-   territories, plus the lead-qualification workflow and analytics tools), the fully-wired
-   capability in this tier (see `docs/ARCHITECTURE.md` and `docs/SAMPLE_PROMPTS.md` for more
-   — and for why every other module is present-but-empty scaffolding, ready to extend the
-   same way).
+3. Ask it things like **"show me our customers"** or **"how many sales orders are still to be
+   delivered"**. You should get real answers and a rendered table back. The sample model has
+   four documents; `docs/SAMPLE_PROMPTS.md` has more to try, and
+   `backend/semantic/README.md` shows how to add your own.
 4. Back in the admin console (`:5173`), confirm the module-status strip shows the
    modules from `ACTIVE_MODULES`, and that you can edit a setting.
 
@@ -286,8 +282,8 @@ output you can serve from any static host or reverse proxy (nginx, etc.), pointe
   with permission to call `getUserRoles`, and that `ERPNEXT_BASE_URL` has no trailing
   slash mismatch.
 - **`allowed_tools` comes back empty** — the logged-in user's ERPNext role isn't mapped to
-  any tools in `config/roles.policy.ts`. `Sales User` → the CRM module tools is the one
-  mapping present in this tier.
+  any tools in `backend/semantic/erpnext/roles/`. Five roles ship: Sales User, Sales Manager,
+  Accounts User, Stock User and System Manager.
 - Anything else: report back with which step, the exact command, and the exact error
   message or response body.
 

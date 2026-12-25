@@ -8,17 +8,10 @@ import { systemConnector } from "../../../config/system.config";
 const aggregateTool = analyticsModule.tools.find((t) => t.name === "analytics.aggregate")!;
 const runAggregate = (args: any) => aggregateTool.handler(args, { credential: {} } as any);
 
-// Confirmed live 2026-08-15: "show me a bar chart of leads broken down by
-// status" made the model correctly guess entityKey:"lead" against
-// analytics.aggregate several times, in every argument shape — every one
-// was rejected as "Unknown entity", even though crm.list_leads already
-// proves the connector-level "lead" path works fine (see index.ts's own
-// doc comment on VALID_ENTITY_KEYS for the full root cause: "lead" is
-// hand-written in modules/crm/index.ts, not registered in ENTITY_CONFIGS).
 describe("analytics.aggregate entityKey validation", () => {
-  it('accepts entityKey:"lead" (the confirmed-live gap) without throwing "Unknown entity"', async () => {
-    await expect(runAggregate({ entityKey: "lead", op: "count", groupBy: "status" })).resolves.toBeDefined();
-    expect(systemConnector.aggregate).toHaveBeenCalledWith("lead", {}, expect.objectContaining({ op: "count", groupBy: "status" }));
+  it('accepts a real document without throwing "Unknown entity"', async () => {
+    await expect(runAggregate({ entityKey: "customer", op: "count", groupBy: "group" })).resolves.toBeDefined();
+    expect(systemConnector.aggregate).toHaveBeenCalledWith("customer", {}, expect.objectContaining({ op: "count", groupBy: "group" }));
   });
 
   it("still rejects a genuinely unknown entity", async () => {
@@ -124,12 +117,12 @@ describe("analytics.percentage handler", () => {
       .mockResolvedValueOnce({ overall: { value: 0, count: 36 } }); // total: this_month
 
     const result: any = await runPercentage({
-      entityKey: "quality_inspection",
+      entityKey: "sales_order",
       filters: { status: "Accepted" },
       ofFilters: { date: { op: "relative", value: "this_month" } },
     });
 
-    expect(systemConnector.aggregate).toHaveBeenNthCalledWith(1, "quality_inspection", {}, {
+    expect(systemConnector.aggregate).toHaveBeenNthCalledWith(1, "sales_order", {}, {
       op: "count",
       filters: { status: "Accepted", date: { op: "relative", value: "this_month" } },
     });
@@ -142,7 +135,7 @@ describe("analytics.percentage handler", () => {
       .mockResolvedValueOnce({ overall: { value: 0, count: 10 } }); // total: Rejected only — a real disjoint denominator
 
     await expect(
-      runPercentage({ entityKey: "quality_inspection", filters: { status: "Accepted" }, ofFilters: { status: "Rejected" } })
+      runPercentage({ entityKey: "sales_order", filters: { status: "Accepted" }, ofFilters: { status: "Rejected" } })
     ).rejects.toThrow(/impossible result/);
   });
 });

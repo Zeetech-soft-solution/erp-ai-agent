@@ -1,0 +1,8 @@
+name: analytics
+title: Analytics
+purpose: "Comparisons, trends, shares, correlations and charts."      # the main agent reads this line to choose
+groups: "*"              # document groups it may read (semantic/model/menu.yaml); "*" = all the user may read
+toolboxes: [ analytics ]
+can_write: false          # a specialist reads; changes stay with the main agent and the user's yes
+step_budget: 8
+instructions: ""          # yours to write

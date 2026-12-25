@@ -51,15 +51,6 @@ export interface ToolDefinition {
   // existing tool that doesn't opt in.
   entityKey?: string;
   ruleAction?: "create" | "update";
-  // System-prompt rule blocks this tool needs the model to have READ to
-  // use it correctly (e.g. DATA_QUERY_DISCIPLINE for the query tools,
-  // WRITE_OPERATIONS for .create/.update). The relay injects these into
-  // the live system message the moment the tool's schema is REGISTERED
-  // for a turn (relayReasoningEngine.ts) — so the model's first call is
-  // already well-formed. The blocks are the unchanged constants from
-  // systemPrompt/core/* ; a tool declares its own here, nothing scans a
-  // separate table. Entity .list/.get carry none — their keyword-matched
-  // MODULE section already covers them.
   promptRules?: string[];
 }
 
@@ -116,30 +107,11 @@ export interface LLMMessage {
 export interface LLMResponse {
   content: string | null;
   tool_calls: LLMToolCall[];
-  // Real OpenAI-reported token counts for this one completion — present
-  // whenever the provider's own response includes a "usage" object
-  // (every real OpenAI-compatible call does). Optional because
-  // LLMProvider is a generic interface: a future/local provider that
-  // genuinely can't report usage shouldn't be forced to fake a number.
-  // Only the multi-tenant relay (relayReasoningEngine.ts) actually
-  // consumes this today — see tenantUsageService.ts — the single-tenant
-  // product has no shared-key usage-attribution problem to solve, so it
-  // simply ignores the field.
   usage?: { promptTokens: number; completionTokens: number; totalTokens: number };
 }
 
 export interface LLMProvider {
-  // tenantId is optional and RELAY-only (the local single-tenant engine's
-  // own call sites never pass it — see concurrencyGate.ts's own doc
-  // comment for why an absent tenantId still behaves correctly, just
-  // without the per-tenant fairness sub-cap). Real gap found 2026-08-19:
-  // the concurrency gate's own FIFO queue is fair in ORDER (first request
-  // waits least) but not in SHARE — nothing stopped one tenant's own
-  // burst of requests from filling every one of the shared
-  // MAX_CONCURRENT_REQUESTS slots at once, starving every other tenant
-  // until that burst cleared, even though each individual wait was
-  // "fair" by arrival order.
-  chat(messages: LLMMessage[], tools: ToolDefinition[], tenantId?: string): Promise<LLMResponse>;
+  chat(messages: LLMMessage[], tools: ToolDefinition[]): Promise<LLMResponse>;
 }
 
 // ---- Response contract returned to the frontend ----
@@ -153,26 +125,6 @@ export interface LLMProvider {
 // branch with no html field, not a download button).
 export type AgentResponseType = "text" | "report" | "document" | "report_download" | "action_result";
 
-// Real, explicit product ask (2026-08-21): "in ur next row button just
-// hide prompt send change this query to next page thats it" — a plain
-// string next_step shows the SAME text as both the visible button
-// label and the literal prompt sent when clicked (the model's own
-// "Mark as won"-style steps). A server-injected pagination step needs
-// those to differ: a friendly visible label ("Show me more") but a
-// precise internal instruction the person never sees typed into their
-// own chat history. `hidden: true` tells the frontend to skip adding
-// that action text as a visible user message bubble.
-// Real, explicit product ask (2026-08-22): "u generate next page urself
-// too... now it needs to send llm, remove that" — the server already
-// knows the exact next query (same tool/args, pageIndex+1) with zero
-// reasoning required, yet every pagination click still paid for a full
-// real LLM round trip just to have the model repeat an instruction back
-// verbatim. `query` carries that same {tool, args} pair structurally —
-// when present, the frontend calls POST /turn/next-page directly
-// (relay.routes.ts) instead of routing the click through send()/
-// /turn, skipping the LLM call entirely. `action` stays populated too,
-// as a fallback for any older plugin build that doesn't know about
-// `query` yet.
 export type NextStep = string | { label: string; action: string; hidden?: boolean; query?: { tool: string; args: Record<string, any> } };
 
 export interface DisplayIntent {
@@ -488,28 +440,7 @@ export interface EntityConfig {
   // and the native child-table name — same canonical-only discipline
   // as every other field here.
   lineItems?: { canonicalField: string; itemFields: string[]; description?: string };
-  // Real, explicit safety gate for an entity where a bare, unfiltered
-  // .list call is a genuine problem, not just noise — a person's own
-  // email inbox (communication) being the first real case: a "search my
-  // email" question with no actual search term given should never dump
-  // every message the tenant has ever sent/received into context. When
-  // true, entityModuleFactory's generated .list handler returns an empty
-  // result instead of running the query at all unless the caller passed
-  // at least one real filter — every other entity is unaffected
-  // (defaults to false/undefined, the existing behavior).
   requireFilters?: boolean;
-  // 2026-08-23, explicit user request: real, config-driven next-step
-  // buttons for a single-record READ (.get) result, keyed by the
-  // record's own current status value — generalizes CHAIN_NEXT_STEPS
-  // (core/reasoningEngine.ts), which only ever covered quotation and
-  // opportunity via a hardcoded array, to any entity via its own config.
-  // Same server-side, deterministic mechanism (never relies on the
-  // model's own prompt compliance) — see appendAutoflowNextSteps's own
-  // doc comment for how `display` gets applied.
-  //
-  // `next` is documentation only (which real doctype(s) this status
-  // naturally leads to) — not consumed by any code, purely for a human
-  // reading this config to understand the chain at a glance.
   autoflow?: {
     next?: string[];
     display: Record<string, { render: "cards"; next_steps: NextStep[] }>;
@@ -563,32 +494,6 @@ export interface BusinessRule {
   /** Return a RuleViolation if the rule is broken, or null if it's satisfied.
    *  `current` is the entity's existing state, only present on "update". */
   check(args: Record<string, any>, session: Session, current?: Record<string, any>): Promise<RuleViolation | null> | RuleViolation | null;
-  /**
-   * The rule's own declared policy for when check() itself fails to run
-   * (throws) — separate from what it returns when it DOES run. This only
-   * matters for a rule whose check() depends on something that can be
-   * unavailable, most commonly a live lookup against connected system
-   * data (see businessRuleEngine.ts's own evaluate() doc comment for the
-   * real incident this was built for: a relay execution path with no
-   * live connection to check against).
-   *
-   * false/omitted (default): a throw degrades to a non-blocking
-   * "could not verify" warning — correct when this rule's own normal
-   * blocking:true outcome is rare/advisory-only, or the rule's whole
-   * point is a nudge rather than a hard constraint (e.g. every
-   * warn_duplicate_* rule today).
-   *
-   * true: a throw becomes a genuine BLOCKING violation instead — set
-   * this on any rule whose refusal is safety-critical enough that
-   * silently allowing the action through when the rule couldn't even
-   * run would be wrong (e.g. a real credit-limit or stock-availability
-   * check that needs live data to decide). No rule in this codebase
-   * needs this today — every current blocking rule only reads args/
-   * session, never live data, so it can never actually throw — but the
-   * flag exists so a future rule that DOES combine "needs live data"
-   * with "must block" declares that explicitly, in this rule's own
-   * definition, rather than the engine having to guess.
-   */
   failClosed?: boolean;
 }
 

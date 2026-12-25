@@ -1,51 +1,43 @@
-# Sample prompts — CRM module
+# Sample prompts
 
-Prompts confirmed to work against this tier's real, working capability: the CRM module
-(leads, contacts, opportunities, customers, territories, the lead-qualification workflow,
-and the analytics tools), granted to the **Sales User** role — see `config/roles.policy.ts`
-for the exact tool list and `docs/ARCHITECTURE.md` for how it's built.
+Prompts for the four sample documents (customer, item, sales order, sales invoice) and the two sample agents. Sign in
+against your own connected ERPNext (Step 3 of `docs/INSTALL.md`); the agent answers from your live data. What each person
+can ask depends on their ERPNext roles: `backend/semantic/erpnext/roles/`.
 
-These assume you're signed in against a real, connected ERPNext instance (Step 3 of
-`docs/INSTALL.md`) — the agent always answers from your live data.
+The prompt texts ship empty, so how well the model chooses and phrases depends on the model you connect and the texts you
+write in `backend/agent/prompts/`.
 
 ## Listing and lookup
 
-- "Show me our leads"
-- "List leads from [company name]"
-- "Get the details of lead CRM-LEAD-2026-00001" *(use a real id from your own instance)*
 - "Show me our customers"
-- "List territories"
-- "Show me the contact for [customer name]"
+- "List the items in the group [item group]"
+- "Show me the open sales orders of [customer name]"
+- "Get the details of sales order SAL-ORD-2026-00001" *(use an id of your own)*
 
-## Counts and totals — routed through the analytics tools, never eyeballed
+## Counts and totals (computed by the ERP or the analytics engine, never by the model)
 
-- "How many open leads do we have?"
-- "What's our total open opportunity value?"
-- "Break down opportunity value by territory"
-- "What percentage of leads are still untouched?"
+- "How many sales orders are still to be delivered?"
+- "Total outstanding of all sales invoices by customer"
+- "What percentage of this month's sales invoices are overdue?"
+- "Chart of sales orders by status"
 
-## Creating and updating — routed through the business-rule engine and a confirm-before-create step
+## Reports
 
-Rule definitions ship empty in this distribution — add your own `RuleSet`s under
-`config/modules/<module>/rule/` and they run at this point automatically.
+- "Accounts receivable as of today"
+- "Stock balance of [item]"
 
-- "Create a lead for Aisha Kapoor, email aisha@example.com"
-- "Create a contact for Jane at jane@x.com"
-- "Create an opportunity for [customer name], amount 50000"
+## Handed to a specialist
 
-## The lead-qualification workflow
+- "Compare sales invoices of this quarter with the last one, with a chart"
+- "Run the sales register for last month and compare the totals by customer"
 
-- "Mark lead CRM-LEAD-2026-00001 as interested" *(lead_qualification.qualify)*
-- "Disqualify lead CRM-LEAD-2026-00001" *(lead_qualification.disqualify)*
-- Converting a qualified lead (`lead_qualification.convert`) requires the **Sales
-  Manager** or **System Manager** role — signed in as a plain Sales User, this is a good
-  way to see the workflow engine's own double-gate (`transition.allowedRoles`) refuse the
-  action with a real, specific message rather than a generic permission error.
+## Creating
 
-## What's deliberately out of scope here
+- "Create a sales order for [customer name]: 5 of [item code], delivery next Friday"
 
-Address records (the one CRM entity held back in this tier), quotations, sales orders,
-and every other standard ERP module are present as real, complete folder scaffolding
-(`config/modules/<name>/`) with no business content behind them yet — a prompt that needs
-one of those gets an honest "I don't have a tool for that" rather than a fabricated answer.
-See `docs/ARCHITECTURE.md` for how to populate one following the CRM module's own pattern.
+New documents are saved as drafts in ERPNext. A rule you write on a document runs at this point.
+
+## Not in the sample
+
+A question about a document that is not in the model gets a plain "I have no tool for that". Add the document:
+`backend/semantic/README.md`.

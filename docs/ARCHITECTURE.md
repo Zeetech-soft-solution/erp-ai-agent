@@ -24,14 +24,18 @@ providers/llm/            <- OpenAIProvider today; add another class
                              implementing LLMProvider to swap later
 providers/context/         <- sessionCacheProvider (hot), vectorContextProvider (warm)
 
-modules/<name>/index.ts   <- one MCPModule per folder: crm, context,
-                             tickets, email. Adding module #5 = new
+modules/<name>/index.ts   <- one MCPModule per folder: context, email,
+                             analytics. Adding module #5 = new
                              folder + one line in bootstrap.ts's
                              AVAILABLE_MODULES map + ACTIVE_MODULES env var.
 
-config/roles.policy.ts    <- RolePolicyProvider: role -> allowed tools.
-                             Static file today; swap for a DB-backed
-                             provider later without touching gateway.ts.
+semantic/                 <- the business in YAML: documents, ERP bindings,
+                             roles, reports (semantic/README.md)
+agent/                    <- prompt blocks and specialist agents in YAML
+agentKit/                 <- specialist agents: scope, one task, delegation
+
+config/roles.policy.ts    <- RolePolicyProvider: role -> allowed tools,
+                             from semantic/erpnext/roles/.
 config/app.config.ts      <- every tunable (active modules, LLM config,
                              context budgets) — env-driven, one place.
 
@@ -83,12 +87,17 @@ for any other MCP tool, under the same role gate.
 
 ## Extending the system (concrete recipes)
 
-**Add a new ERP module (e.g. `hr`)**
-1. `modules/hr/api.ts` — ERPNext REST calls for Employee, Leave Application, etc.
-2. `modules/hr/index.ts` — export `hrModule: MCPModule` with a `tools[]` array.
-3. In `bootstrap.ts`: `import { hrModule } from "./modules/hr"` and add `hr: hrModule` to `AVAILABLE_MODULES`.
-4. Add `hr` to `ACTIVE_MODULES` in `.env`, and add its tool names to whichever roles in `roles.policy.ts` should have them.
-No other file changes.
+**Add a document**
+Its YAML, its binding and its tools in a role, then `npm run semantic:build`: `backend/semantic/README.md`. No code.
+
+**Add a tool that is not a document (e.g. a shipping API)**
+1. `modules/shipping/index.ts`: export an `MCPModule` with its `tools[]`.
+2. In `bootstrap.ts`, add it to `AVAILABLE_MODULES`; add its name to `ACTIVE_MODULES` in `.env`.
+3. Add its tool names to the roles in `semantic/erpnext/roles/`, or to `common_tools` in `semantic/erpnext/manifest.yaml`
+   for every role.
+
+**Add a specialist agent**
+One file in `agent/agents/`, then `npm run semantic:build`: `backend/agent/README.md`.
 
 **Swap the LLM provider for your own model later**
 Write `providers/llm/yourModelProvider.ts` implementing `LLMProvider`
@@ -224,16 +233,16 @@ core/types.ts          <- SystemConnector interface (loginWithPassword,
                            canonical in, canonical out)
 core/entityModuleFactory.ts <- generates tools from EntityConfig,
                            calling ONLY systemConnector
-config/entities.config.ts   <- canonical entity/field names, zero
-                           system-specific vocabulary anywhere in this file
+semantic/model/         <- canonical entity/field names, zero
+                           system-specific vocabulary anywhere in it
 config/system.config.ts     <- the ONE switch point: picks which
                            SystemConnector implementation to instantiate,
                            based on SYSTEM_PROVIDER
 
 erpnext/client.ts        <- low-level ERPNext REST wrapper (paths,
                            /api/resource/<doctype>, etc.)
-erpnext/entityMap.ts     <- canonical <-> ERPNext-native field/doctype
-                           translation table — THE file that changes
+semantic/erpnext/        <- canonical <-> ERPNext-native field/doctype
+                           translation — THE place that changes
                            if ERPNext renames a field or you repoint
                            an entity at a different doctype
 erpnext/erpnextConnector.ts <- implements SystemConnector using the two
@@ -246,11 +255,10 @@ sap/README.md             <- checklist for adding sap/entityMap.ts +
 ```
 
 **What "a second business system tomorrow" actually costs**,
-concretely: write `sap/entityMap.ts` (canonical entityKey -> native
+concretely: write `semantic/sap/` (canonical entityKey -> native
 object + field names) and `sap/sapConnector.ts` (implements
 `SystemConnector`), register it in `config/system.config.ts`, flip
-`SYSTEM_PROVIDER=sap`. `entities.config.ts`, `workflows.config.ts`,
-`roles.policy.ts`, `crm/index.ts`, `gateway.ts`, `reasoningEngine.ts`,
+`SYSTEM_PROVIDER=sap`. The model, `gateway.ts`, `reasoningEngine.ts`,
 `workflowEngine.ts`, every renderer, and both frontends are
 unaffected — they never knew which system they were talking to in the
 first place. This isn't specific to SAP either: the same steps apply
@@ -264,8 +272,9 @@ Hand-written modules (`modules/analytics`, `modules/chart`, `modules/schema`,
 identical rule: they call `systemConnector.<method>(...)`, never ERPNext's
 client directly — same discipline as the generic entity factory. Everything
 that is a plain list/get/create/update on a real doctype goes through the
-generic entity factory instead (one `EntityConfig`, no code) — that is how
-all eleven domains get their coverage.
+generic entity factory instead (one YAML file, no code). A module written
+for one document (`tickets`, `paymentEntry`, ...) loads only when the model
+has that document.
 
 ## The domain-agnostic core principle (read this first)
 
@@ -286,10 +295,9 @@ vertical.** It's built from five universal primitives that describe
 | `ToolDefinition` / `MCPModule` | a callable unit of work, gated and logged | yes — the LLM-facing surface is identical regardless of what's behind it |
 
 What changes per business vertical is **only** the configuration built
-from these primitives — `config/entities.config.ts`,
-`config/workflows.config.ts`, `config/roles.policy.ts`, and one
-`SystemConnector` implementation (`erpnext/erpnextConnector.ts` today).
-Together, those four things form what's worth calling a **domain
+from these primitives — the semantic model (documents, processes, roles)
+and one `SystemConnector` implementation (`erpnext/erpnextConnector.ts`
+today). Together, those form what's worth calling a **domain
 pack** — a self-contained description of one business vertical's data
 shape, processes, and permission model. Building the same core for a
 different ERP tomorrow, or for an entirely different business (not ERP
@@ -305,7 +313,7 @@ process — that requires a **state machine**. `core/workflowEngine.ts`
 domain-agnostic primitive:
 
 ```
-config/workflows.config.ts   <- WorkflowDefinition[]: entityKey +
+semantic/model/processes/    <- one YAML file per process: object +
                                  statusField + transitions (action,
                                  from-states, to-state, optional
                                  allowedRoles) — describes ANY approval/
@@ -317,7 +325,7 @@ core/workflowEngine.ts        <- validates a transition is legal from
                                  touches ERPNext/SAP/anything directly
 core/workflowToolFactory.ts   <- turns every transition into an
                                  ordinary MCP tool (e.g.
-                                 "lead_qualification.convert"), so it
+                                 "order_release.release"), so it
                                  gets identical gateway role-gating,
                                  audit logging, and LLM tool-calling
                                  treatment as any CRUD tool — no special
@@ -327,125 +335,63 @@ core/workflowToolFactory.ts   <- turns every transition into an
 Note the **double gate** by design: a role must have the tool in
 `allowed_tools` (visibility/callability, same as any tool) *and* pass
 `transition.allowedRoles` if the specific transition sets one (e.g. a
-Sales User can call `lead_qualification.qualify` but only a Sales
-Manager can complete `.convert`, even though both roles can see the
+Sales User can call `order_release.hold` but only a Sales
+Manager can complete `.release`, even though both roles can see the
 workflow exists). This maps directly onto how real approval chains
 work — junior roles can act up to a point, a narrower set of roles
 completes the sensitive step.
 
-`config/workflows.config.ts` has one real, working entry —
-`lead_qualification` (qualify/disqualify/convert, the `convert` step
-double-gated to Sales Manager/System Manager) — as the worked example of
-what a real workflow looks like end to end. The engine
-(`core/workflowEngine.ts` / `core/workflowToolFactory.ts`) is fully
-domain-agnostic; that one config entry is what makes it real. To add your
-own: append another entry to `WORKFLOW_CONFIGS` naming a real
-`entityKey`, its `statusField`, and its transitions — the identical shape
-describes a purchase approval chain, an insurance claim process, or a
-patient admission flow in a completely different vertical. The engine
-doesn't change; only the config does.
+No process ships. One is a YAML file, listed under `processes` in `semantic/model/manifest.yaml`:
 
-## Standard ERP module taxonomy (the entity factory, organized)
-
-Hand-writing a `modules/<name>/index.ts` per entity doesn't scale to
-"all of ERPNext" — and it especially doesn't scale to "ERPNext today,
-SAP tomorrow." `core/entityModuleFactory.ts` generates
-`list/get/create/update` tools for any canonical entity from a
-declarative config. That config is organized around the standard ERP
-module taxonomy most mainstream ERPs echo in some form — CRM, Selling,
-Buying, Stock, Accounting, HR, Manufacturing, Projects, Assets, Quality
-Management — one real folder per module (`config/modules/<name>/`),
-each holding that module's entities, business rules, and
-training-curation metadata together:
-
-```
-config/modules/<name>/entity/*.ts     <- one file per canonical entity + an
-                                         index.ts barrel
-config/modules/<name>/rule/*.ts        <- one RuleSet per entity that has rules
-config/modules/<name>/training/index.ts
-
-  names: crm, selling, buying, stock, accounting, hr, manufacturing,
-         projects, assets, quality, support
-
-config/entities.config.ts   <- imports + spreads every module's entity/ barrel
-config/rules.config.ts      <- imports + spreads every module's rule/ barrel
-config/training.config.ts   <- imports + spreads every module's training/
-                                (none of the three aggregators need editing themselves)
-
-erpnext/entityMaps/<same-module-names>.ts  <- ERPNext-specific mirror,
-                                one file per module, each resolving
-                                that module's canonical entityKeys to
-                                ERPNext doctypes + native field names.
-                                Deliberately NOT inside config/modules/ —
-                                this is the one thing kept ERP-specific
-                                and separate from the canonical folder,
-                                so a future sap/entityMaps/ can mirror
-                                it without touching canonical config.
-erpnext/entityMap.ts        <- imports + spreads all of the above
+```yaml
+name: order_release
+object: sales_order
+status_field: status
+transitions:
+  - { action: hold, from: [ To Deliver and Bill ], to: On Hold }
+  - { action: release, from: [ On Hold ], to: To Deliver and Bill, roles: [ Sales Manager ] }
 ```
 
-**All eleven modules are populated** with canonical entity definitions
-covering the standard ERPNext doctypes for each domain, their ERPNext
-entity maps, business rules where a domain has real "normal practice" to
-enforce (CRM contact/duplicate checks, Selling manager-gated conversion and
-pricing-rule range checks, and so on), and training-curation metadata.
-Read `config/modules/crm/` or `config/modules/selling/` for the fullest
-worked examples of every piece.
+The build refuses a status the document does not have. When your ERP has its own approval workflow, use that one
+(`workflow.describe` reads it) and write a process here only for what the ERP does not do.
 
-**If you want to add your own entity or rule**, that's exactly what these
-files are for:
-- `config/modules/<name>/entities.ts` — add an `EntityConfig` (see
-  `selling/entities.ts` for the shape) to get free `list/get/create/update`
-  tools generated automatically.
-- `config/modules/<name>/rules.ts` — add a `RuleSet` (see
-  `selling/rules.ts` for the shape) to gate create/update on real business
-  logic.
-- Then grant the new tool name(s) to a role in `config/roles.policy.ts` —
-  a tool existing never implies access.
+## The semantic model
 
-No other file needs to change for either addition.
+`semantic/` describes the business once, in YAML, in three layers: the model in your own names, the binding of each
+document to the ERP, and your company's own additions. `npm run semantic:build` checks it and writes two files the server
+runs on:
 
-Support and Email are deliberately **not** part of this taxonomy today.
-They exist only as hand-written, external-system stubs
-(`src/modules/tickets/`, `src/modules/email/` — read `tickets.list`/
-`email.list`/`email.draft`'s doc comments: they're meant to integrate
-an *external* helpdesk/mailbox, not ERPNext's own Issue/Communication
-doctypes). More `config/modules/<name>/` folders can be added the same
-way as this session's Assets/Quality additions once there's an actual
-requirement for them.
+```
+semantic/model/ + semantic/company/ + agent/   -> src/config/semantic/model.generated.ts
+semantic/erpnext/                              -> src/erpnext/bindings.generated.ts
 
-**To adjust one module's schema** — say ERPNext renames a field, or
-you want to add a new doctype to Buying — open exactly
-`config/modules/buying/entities.ts` (canonical shape) and
-`erpnext/entityMaps/buying.ts` (ERPNext-specific translation). Nothing
-else in the system needs to change or even be aware the edit happened;
-the tool description handed to the LLM, the role policy, the gateway,
-the renderer are all identical before and after.
+config/entities.config.ts    <- the documents and their synonyms
+config/rules.config.ts       <- the rules written on the documents
+config/workflows.config.ts   <- the processes
+config/reports.config.ts     <- the ERP's own reports
+config/roles.policy.ts       <- the tools of each role
+erpnext/entityMap.ts         <- how ERPNext stores each document
+core/toolRelevanceFilter.ts  <- the keywords that point to a domain
+```
 
-**To add real business-rule coverage to a module**: fill in its
-`config/modules/<name>/rules.ts` following `crm/rules.ts` or
-`selling/rules.ts`'s shape — no gateway or module-registration change
-needed. `core/entityModuleFactory.ts` tags every generated create/
-update tool with its `entityKey` automatically, so
-`core/businessRuleEngine.ts` picks up a newly-populated `RuleSet`
-immediately; entities with no rules registered simply get a no-op
-check.
+`core/entityModuleFactory.ts` turns each document into its `list/get/create/update/submit` tools. A tool being there
+gives nobody access: it must also be in a role. The full format, and how to add a document, a rule or a role, is in
+`backend/semantic/README.md`.
 
-**To add a new module entirely**: create
-`config/modules/<name>/{entities,rules,training}.ts` and
-`erpnext/entityMaps/<name>.ts` following the existing modules' shape,
-import + spread all four into their respective aggregators. That's the
-whole change.
+## Specialist agents
 
-Keep hand-written modules (like `crm/`'s `lead` entity) for anything
-that needs real business logic beyond raw CRUD. Everything else goes
-through the factory — one config entry, zero new route/tool files —
-and works unchanged regardless of which `SystemConnector` is active.
+The main agent can hand a task to a specialist (`agent.<name>`) or several at once (`agents.parallel`):
 
-**Important**: the factory only makes a tool *callable* — it grants no
-access by itself. Every generated tool name (`sales_order.list`, etc.)
-still has to be added to the relevant role(s) in `roles.policy.ts`
-before anyone can use it, same as any hand-written tool.
+```
+agent/agents/<name>.yaml   <- purpose, document groups, toolboxes, step budget
+agentKit/policy.ts         <- the person's own tools, narrowed to the agent's scope
+agentKit/runner.ts         <- one task: its own short conversation with the model,
+                              every call through gateway.callTool()
+modules/agents/index.ts    <- the delegation tools
+```
+
+It runs as the same signed-in person, one level deep, read only. The main agent gets its answer in words; the results it
+fetched are shown with the final answer. See `backend/agent/README.md`.
 
 ## Reporting — the other universal ERP operation
 
@@ -458,20 +404,17 @@ canonical/connector treatment as entities:
 ```
 core/reportModuleFactory.ts   <- generates one MCP tool per report,
                                   calling ONLY systemConnector.runReport()
-config/reports.config.ts      <- canonical reportKey + module +
-                                  canonical filter field names, zero
-                                  ERP-specific report names
-erpnext/reportMap.ts          <- resolves canonical reportKey to
-                                  ERPNext's actual report name +
-                                  filter key names; the ONLY file that
-                                  knows ERPNext runs every standard
-                                  report through one generic endpoint
+semantic/erpnext/reports/     <- one YAML file per module: our report key,
+                                  ERPNext's own report name, and each
+                                  filter in our name and ERPNext's
+erpnext/erpnextConnector.ts   <- runs every report through ERPNext's one
+                                  generic endpoint
                                   (frappe.desk.query_report.run)
 ```
 
-Add `reports` to `ACTIVE_MODULES` to load `config/reports.config.ts`.
+Add `reports` to `ACTIVE_MODULES` to load them.
 Three examples are wired against real ERPNext standard reports (Stock
-Balance, General Ledger, Accounts Receivable) — **verify the exact
+Balance, Accounts Receivable, Sales Register) — **verify the exact
 report names and filter keys against your ERPNext version before
 relying on them**; report output shape (columns as strings vs objects,
 rows as arrays vs dicts) varies by report type, and
@@ -560,12 +503,12 @@ See `docs/TESTING_GUIDE.md` for the full step-by-step version. Short form:
    filename order
 4. `npm run dev`
 5. Create one ERPNext user with a real role (e.g. **Sales User**) and confirm `/api/auth/login`
-   returns a real `allowed_tools` list (see `config/roles.policy.ts` for the map)
-6. Test `/api/tools` (list) and `/api/tools/lead.list` (POST) with that token
+   returns a real `allowed_tools` list (see `semantic/erpnext/roles/`)
+6. Test `/api/tools` (list) and `/api/tools/customer.list` (POST) with that token
 7. `cd ../frontend/admin && npm install && cp .env.example .env && npm run dev`
 8. Sign in with a `System Manager` (or whatever `ADMIN_ROLES` lists) user,
    confirm the module-status strip shows your active modules, edit a setting
 9. `cd ../frontend/agent && npm install && cp .env.example .env && npm run dev`
-10. Sign in as any role, send a prompt like "list leads" — you should see the
+10. Sign in as any role, send a prompt like "list customers" — you should see the
     generic table renderer output; resize the window past 900px to see the
     desktop detail panel appear

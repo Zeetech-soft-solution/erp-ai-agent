@@ -1,0 +1,8 @@
+name: customer
+domain: crm
+ai_context:
+  synonyms: [ customers ]
+fields: [ id, display_name, group, territory, email, phone ]
+actions:
+  operations: [ list, get ]
+rules: []

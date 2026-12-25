@@ -1,0 +1,8 @@
+module: accounting
+reports:
+  - key: accounts_receivable
+    native: Accounts Receivable
+    filters: { customer: customer, as_of_date: report_date }
+  - key: sales_register
+    native: Sales Register
+    filters: { from_date: from_date, to_date: to_date, customer: customer }

@@ -60,14 +60,6 @@ describe("businessRuleEngine.evaluate", () => {
     expect(result.violations[0].ruleId).toBe("r2");
   });
 
-  // Confirmed live 2026-08-18: the relay's own first real write attempt
-  // (quotation.create) was unconditionally rejected because
-  // quotation.warn_duplicate_open's check() threw (a live ERPNext lookup
-  // with no connection available on that path) — and BEFORE this fix,
-  // that ONE throw killed the whole evaluate() call, silently skipping
-  // every OTHER rule for the same entity/action too. Real, shared bug —
-  // affects the local single-tenant engine exactly the same way, not
-  // relay-specific.
   it("a throwing rule degrades to a non-blocking violation, and does NOT prevent other rules for the same entity/action from still running", async () => {
     const entityKey = uniqueEntityKey();
     const throwingRule: BusinessRule = {
@@ -111,12 +103,6 @@ describe("businessRuleEngine.evaluate", () => {
     expect(result.violations).toEqual([{ ruleId: "r1", message: expect.stringContaining("boom"), blocking: false }]);
   });
 
-  // The real follow-up the two tests above intentionally left open,
-  // built same day per explicit direction: a rule declares ITS OWN
-  // policy for "what should happen if I can't even run" via
-  // `failClosed` — a static field on the rule itself (its module's own
-  // rules.ts, e.g. config/modules/selling/rules.ts), not something the
-  // engine infers or guesses centrally.
   it("failClosed:true on a rule turns a throw into a genuine BLOCKING violation instead of a warning", async () => {
     const entityKey = uniqueEntityKey();
     const criticalRule: BusinessRule = {

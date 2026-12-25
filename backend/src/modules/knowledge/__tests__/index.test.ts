@@ -70,7 +70,7 @@ describe("workflow summary", () => {
 
 describe("knowledge tool grants", () => {
   it("every role gets knowledge.search and workflow.describe", () => {
-    const tools = new StaticRolePolicyProvider().resolveAllowedTools(["Employee"]);
+    const tools = new StaticRolePolicyProvider().resolveAllowedTools(["Sales User"]);
     expect(tools).toEqual(expect.arrayContaining(["knowledge.search", "workflow.describe"]));
   });
 });

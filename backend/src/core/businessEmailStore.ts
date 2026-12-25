@@ -15,27 +15,6 @@ export interface InboxThread {
   requester?: string;
 }
 
-/**
- * Read side: the `business_emails` schema erpdatabuild's
- * `simulate_email_activity.py` writes into nightly (same erp_agent_pg
- * Postgres instance/DATABASE_URL as sentEmailStore.ts,
- * workflowActionStore.ts, etc. — see that script's docstring for the
- * generation side, EMAIL_SIMULATION_PLAN.md for the design).
- *
- * Write side (`insertTestSend`): the ONE exception to "this store never
- * writes" — backs the "Email Send (test)" tab, which deliberately inserts
- * a synthetic INBOUND thread (a tester impersonating a customer, landing
- * in a chosen employee's real inbox) rather than calling the real
- * email.send tool (that tool always sends OUTBOUND, as whichever employee
- * is actually logged in — see modules/email/index.ts). Replying/acting on
- * anything already in the inbox is still always a real tool call
- * (email.send/tickets.resolve), never a write made from here — same "no
- * fake instant action" discipline as the rest of this codebase's stores.
- *
- * `assigned_user_email` on each thread is the real credentialed employee
- * it belongs to, so this is naturally scoped per logged-in user — Priya's
- * login only ever sees Priya's inbox, same as a real mailbox.
- */
 class BusinessEmailStore {
   private pool: Pool | null = appConfig.db.postgresUrl ? new Pool({ connectionString: appConfig.db.postgresUrl }) : null;
 
@@ -56,9 +35,6 @@ class BusinessEmailStore {
         [userEmail, kind, limit]
       ));
     } catch {
-      // Schema not deployed yet on this environment (e.g. local dev without
-      // erpdatabuild's cron having run) — same safe-empty fallback as every
-      // other store here when its table/schema is missing, not a hard error.
       return [];
     }
     return rows.map((r: any) => ({

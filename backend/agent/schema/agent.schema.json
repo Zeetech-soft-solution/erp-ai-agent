@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "agent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "title",
+    "purpose",
+    "groups",
+    "toolboxes",
+    "can_write",
+    "step_budget",
+    "instructions"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "groups": {
+      "oneOf": [
+        {
+          "const": "*"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        }
+      ]
+    },
+    "toolboxes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "analytics",
+          "reports",
+          "knowledge"
+        ]
+      }
+    },
+    "can_write": {
+      "const": false
+    },
+    "step_budget": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 25
+    },
+    "instructions": {
+      "type": "string"
+    }
+  }
+}

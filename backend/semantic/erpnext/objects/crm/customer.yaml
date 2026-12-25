@@ -1,0 +1,9 @@
+object: customer
+native: Customer
+fields:
+  id: name
+  display_name: customer_name
+  group: customer_group
+  territory: territory
+  email: email_id
+  phone: mobile_no

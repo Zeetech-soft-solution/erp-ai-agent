@@ -1,0 +1,8 @@
+name: report
+title: Report
+purpose: "The ERP's own named reports, and reports as PDF."      # the main agent reads this line to choose
+groups: "*"              # document groups it may read (semantic/model/menu.yaml); "*" = all the user may read
+toolboxes: [ reports ]
+can_write: false          # a specialist reads; changes stay with the main agent and the user's yes
+step_budget: 6
+instructions: ""          # yours to write

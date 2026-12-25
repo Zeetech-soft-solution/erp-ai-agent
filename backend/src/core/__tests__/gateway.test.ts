@@ -22,7 +22,7 @@ import { ruleOutcomeLogger } from "../ruleOutcomeLogger";
 
 function makeSession(overrides: Partial<Session> = {}): Session {
   return {
-    sub: "anjali.singh67@sunriseelectronics.example.in",
+    sub: "testuser@example.com",
     erpnext_roles: ["Purchase User"],
     allowed_tools: ["purchase_order.list"],
     credential: { mode: "api_key", apiKey: "k", apiSecret: "s" },

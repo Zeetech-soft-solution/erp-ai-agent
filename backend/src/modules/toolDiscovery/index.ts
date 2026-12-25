@@ -3,31 +3,6 @@ import { listAllowedTools } from "../../core/gateway";
 import { MODULE_PROMPT_SECTIONS } from "../../systemPrompt";
 import { MODULE_KEYWORDS } from "../../core/toolRelevanceFilter";
 
-/**
- * The "small tool catalog + on-demand discovery" pattern discussed at
- * length before this was built: rather than loading every rule for
- * every module into the prompt on every single turn (CORE_SYSTEM_PROMPT
- * + MODULE_PROMPT_SECTIONS already do the static/domain split — see
- * docs/SCALING_PLAN.md §10), the model can instead call ONE always-
- * available meta-tool to look up the real tool name for an entity it
- * doesn't already have, AND the specific guidance for using it — on
- * demand, only when actually needed, rather than pre-loaded regardless
- * of relevance. Genuinely additive: CORE's automatic module-section
- * injection is UNCHANGED (still a guaranteed safety net for whatever
- * detectModules() already matched from the raw prompt text) — this
- * exists for what that pass misses: a broad "*" role whose real tool
- * list exceeds OPENAI_MAX_TOOLS and got capped, or a genuinely
- * cross-module question where the model realizes mid-turn it needs an
- * entity nobody flagged upfront.
- *
- * Deliberately reuses REAL existing data, nothing new authored twice:
- * tool identity/description comes straight from moduleRegistry (the
- * same source relayToolDefinitions()/listAllowedTools() already use),
- * and module-level guidance comes straight from MODULE_PROMPT_SECTIONS
- * (the same constants CORE's own automatic injection uses) — never a
- * second, driftable copy of either.
- */
-
 export interface ToolSearchMatch {
   name: string;
   description: string;
@@ -68,18 +43,6 @@ function getCanonicalModuleForTool(t: ToolDefinition): string {
   return t.module;
 }
 
-/**
- * Shared by both the local engine's real gateway.ts dispatch (this
- * module's own `handler`, invoked normally through callTool like any
- * other tool) and the relay's own special-cased in-process branch
- * (relayReasoningEngine.ts calls this directly — same reason
- * analytics.aggregate/communication.reply are special-cased there:
- * this needs the CALLER'S real allowed-tool set, which the relay
- * computes differently — RELAY_READ_TOOLS/RELAY_WRITE_TOOLS +
- * isRelayAllowed — than the local engine's session.allowed_tools).
- * Never authored twice — one real search implementation, two real
- * (already-role-filtered) input lists.
- */
 export function searchTools(candidates: ToolDefinition[], args: { query?: string; module?: string }): ToolSearchResult {
   const query = (args.query || "").trim().toLowerCase();
   const wantedModule = (args.module || "").trim().toLowerCase();

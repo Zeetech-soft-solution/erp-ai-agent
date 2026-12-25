@@ -1,0 +1,23 @@
+object: sales_order
+native: Sales Order
+fields:
+  id: name
+  customer: customer
+  status: status
+  total: grand_total
+  date: transaction_date
+  delivery_date: delivery_date
+  per_delivered: per_delivered
+  per_billed: per_billed
+  owner: owner
+  modified: modified
+lines:
+  items:
+    table: items
+    fields:
+      item_code: item_code
+      qty: qty
+      uom: uom
+      rate: rate
+      warehouse: warehouse
+      delivery_date: delivery_date

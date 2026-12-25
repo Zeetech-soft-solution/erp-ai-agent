@@ -23,18 +23,6 @@ describe("database_engine.execute_query — entity validation", () => {
   });
 });
 
-// Real, live-found bug (2026-08-23/24, interaction_log 3090) — recurred
-// even after fixing the schema's own misleading link notation: once a
-// join is involved, the model keeps reaching for SQL-JOIN-style
-// "table.field" qualifiers (groupBy:"customer.display_name",
-// metrics[].field:"sales_invoice.outstanding_amount", filters keys like
-// "sales_invoice.status", join[].fields like "customer.phone") — none
-// of which are real field names in this tool's schema. Confirmed live:
-// this cascaded into repeated failed queries and a false capability
-// denial ("there's a restriction... I cannot fetch this in a single
-// query"). A deterministic normalization instead of a third wording
-// attempt: strip any dotted prefix from every field name before
-// anything runs — real field names never contain a literal ".".
 describe("normalizeExecuteQueryArgs — strips SQL-style table.field prefixes, the exact live bug", () => {
   it("strips a dotted groupBy, metrics field, and metrics filter key", () => {
     const out = normalizeExecuteQueryArgs({
@@ -161,14 +149,6 @@ describe("database_engine.execute_query — metrics mode (several measures, same
     ).rejects.toThrow(/"field" required/);
   });
 
-  // Real, live-found bug (2026-08-23, interaction_log 3072) — see
-  // relayReasoningEngine.ts's own startMultiMetricFetch doc comment for
-  // the full "why": this tool's own schema lists op/field/metrics as
-  // independent, co-equal properties, so a model reaching for "one
-  // total, plus a couple of named counts" in one call (a top-level
-  // op/field SIBLING of "metrics") is reading the schema correctly —
-  // used to be silently dropped (only "filters" gets read off the top
-  // level here). Folded in as its own implicit metric instead.
   it("folds a top-level op/field into its own implicit metric, instead of dropping it", async () => {
     (systemConnector.aggregate as jest.Mock)
       .mockResolvedValueOnce({ groups: [{ key: "Acme", value: 500 }] }) // implicit sum_outstanding_amount metric, runs first
@@ -314,13 +294,13 @@ describe("database_engine.execute_query — join mode (combine a second entity's
     (systemConnector.list as jest.Mock)
       .mockResolvedValueOnce([{ id: "INV-1", customer: "Acme", territory_code: "T1" }]) // base: sales_invoice
       .mockResolvedValueOnce([{ id: "Acme", territory_code: "T1", phone: "555-1234" }]) // step1: customer
-      .mockResolvedValueOnce([{ code: "T1", name: "North" }]); // step2: territory
+      .mockResolvedValueOnce([{ code: "T1", name: "North" }]); // step2: item
 
     const result: any = await run({
       entityKey: "sales_invoice",
       join: [
         { entityKey: "customer", leftKey: "customer", rightKey: "id", fields: ["phone", "territory_code"] },
-        { entityKey: "territory", leftKey: "territory_code", rightKey: "code", fields: ["name"] },
+        { entityKey: "item", leftKey: "territory_code", rightKey: "code", fields: ["name"] },
       ],
     });
 
@@ -388,14 +368,6 @@ describe("database_engine.execute_query — join mode (combine a second entity's
     expect(direct.groups[0].paid_count).toBe(250); // never capped at 200
   });
 
-  // Real, live-found gap (2026-08-23/24, interaction_log 3082): a real
-  // "customer" base already has its OWN "phone" field — the model tried
-  // joining a whole separate "contact" table just to get it, since a
-  // base-entity field with no join step of its own had no way to land
-  // in the aggregated output. Top-level "fields" (the base's own
-  // requested fields) now carries through too, same real shape as
-  // interaction_log 3082: entityKey:"customer" (base, has "phone"
-  // natively), joined to sales_invoice for the actual metrics.
   it("a base entity's own field (top-level fields) carries into each group's output row, even though the JOIN is to a different table", async () => {
     (systemConnector.list as jest.Mock)
       .mockResolvedValueOnce([{ id: "CUST-A", display_name: "Acme Corp", phone: "555-1234" }]) // base: customer
@@ -417,9 +389,6 @@ describe("database_engine.execute_query — join mode (combine a second entity's
   });
 });
 
-// performJoin's own real matching logic, independent of the
-// metadata-stripping wrapper — same real function the relay's own
-// startJoinFetch/continueTurn joinState branch calls directly.
 describe("performJoin — real, exact inner join by shared key", () => {
   it("merges only rows that actually match on both sides, real field-collision prefixing", () => {
     const result = performJoin(
@@ -477,15 +446,6 @@ describe("performJoin — real, exact inner join by shared key", () => {
     expect(result.matchedCount).toBe(4);
   });
 
-  // Real, live-found bug (2026-08-24, interaction_log 3105) — confirmed
-  // live against real data: many companies have 7-10 real Contact rows
-  // each. Chaining customer->contact (enrichment only, fetching a phone
-  // number) with customer->sales_invoice (the entity actually being
-  // counted) in the SAME join produced a genuine cross-product — 10
-  // contacts x 3 real invoices = 30 merged rows for one customer,
-  // inflating paid/unpaid counts by that same multiplier. dedupRightPerKey
-  // caps a step to its first real match so pure enrichment can never
-  // multiply an unrelated aggregation's rows.
   it("dedupRightPerKey caps a one-to-many step to its first match — an enrichment join can't multiply another join's rows", () => {
     const result = performJoin(
       [{ id: "Acme" }],
@@ -567,12 +527,6 @@ describe("buildExecuteQueryMetadata — real derivation per result shape", () =>
     expect(buildExecuteQueryMetadata(already, {})).toBe(already);
   });
 
-  // Real, live-found bug (2026-08-23/24, interaction_log 3080): a real
-  // join silently matched zero rows (a wrong leftKey/rightKey — no
-  // error, the mismatched key just never existed on any row) and the
-  // model confidently reported "no records available" for a tenant that
-  // very much has records. A join-involved zero-row result now carries a
-  // real note telling the model to recheck the query instead.
   describe("zero-rows join note — only fires when a join was actually involved", () => {
     it("a join that matched zero rows gets a real recheck note", () => {
       const meta = buildExecuteQueryMetadata({ rows: [], matchedCount: 0, truncated: false }, { join: [{ entityKey: "customer", leftKey: "x", rightKey: "id" }] });
@@ -620,11 +574,6 @@ describe("aggregateRows — real in-memory group/aggregate over already-fetched 
     );
   });
 
-  // Real, live-found bug (2026-08-24, interaction_log 3137): a join
-  // step's own "filters" (e.g. outstanding_amount>0) already excludes
-  // every Paid row (outstanding_amount=0) BEFORE aggregateRows ever
-  // sees them — the rows passed in here simulate that: no "Paid" row
-  // exists at all, exactly what a real join-step pre-filter produces.
   it("flags a metric with its own filters that came back 0 for EVERY group while another metric is non-zero — the exact live bug", () => {
     const preFilteredRows = [
       { customer: "Acme", status: "Overdue", outstanding_amount: 300 },

@@ -4,31 +4,6 @@ import { sessionStore } from "./sessionStore";
 import { alertStore } from "./alertStore";
 import { Session } from "./types";
 
-/**
- * THE real notification source, found by testing how ERPNext itself
- * does it rather than inventing a custom mechanism: ToDo (Frappe's
- * generic assignment doctype - see erpnext/entityMaps/notifications.ts).
- * Whenever someone assigns a record to a user via ERPNext's standard
- * "Assign To" - the same action ERPNext's own UI uses everywhere - it
- * shows up here. Reached through the exact same systemConnector.list()
- * every other tool call already uses, so a SAP (or other) connector
- * only needs its own "todo" entity mapping to plug in the same way;
- * nothing ERPNext-specific lives outside entityMaps/notifications.ts.
- *
- * Two other paths were tried and rejected: ERPNext's Notification Log
- * doctype looks purpose-built but isn't populated by ordinary business
- * events on this instance (confirmed empty even after a real
- * assignment), and writing to it directly requires ignore_permissions,
- * which only works from server-side Python inside ERPNext itself - not
- * reachable over REST at all, from any user. frappe.desk.notifications.
- * get_notifications() gives per-doctype OPEN counts (e.g. "406 Sales
- * Orders"), which is a business-rule total, not a "what's new" feed.
- * ToDo is the one that's genuinely itemized, timestamped, and
- * REST-accessible as the actual user.
- *
- * Runs only for users with an active session right now (see
- * sessionStore.getActiveSessions()), never the full user directory.
- */
 const seen = new Map<string, Set<string>>(); // userEmail -> ToDo ids already turned into an alert
 
 async function syncOne(session: Session): Promise<void> {

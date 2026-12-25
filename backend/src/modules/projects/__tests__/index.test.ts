@@ -4,7 +4,7 @@ import { Session } from "../../../core/types";
 
 jest.mock("../../../core/workflowActionStore", () => ({ workflowActionStore: { push: jest.fn() } }));
 
-const session = { sub: "radha.mishra59@sunriseelectronics.example.in" } as unknown as Session;
+const session = { sub: "testuser@example.com" } as unknown as Session;
 
 function tool(name: string) {
   const t = projectsModule.tools.find((t) => t.name === name);

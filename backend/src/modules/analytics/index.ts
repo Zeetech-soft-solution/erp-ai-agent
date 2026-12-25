@@ -4,52 +4,9 @@ import { ENTITY_CONFIGS } from "../../config/entities.config";
 import { resolveEntityKey } from "../../core/entityUtils";
 import { computeStatsOp, growthPercent, pearsonCorrelation, StatsOp } from "../../core/statsCalculator";
 import { resolveLastNMonths } from "../../core/relativePeriods";
-import { ANALYTICS_RULES } from "../../systemPrompt/core/analytics";
-import { ANALYTICS_MODULE } from "../../systemPrompt/modules";
+import { ANALYTICS_RULES } from "../../systemPrompt/blocks";
 
-/**
- * Calculator-as-a-tool — same discipline as Toolformer/ReAct-style
- * tool-augmented LLMs: arithmetic over real rows (sums, averages,
- * ratios) is NEVER something the model does itself by eyeballing rows
- * pulled into its own context (unreliable past a handful of rows, and
- * wasteful of context to boot). Every number these two tools return is
- * computed server-side in ErpNextConnector.aggregate() — the model
- * only ever calls the tool and reports back what it returned.
- *
- * Generic across every entity in entities.config.ts (not one hand-
- * written tool per module) — the same reasoning entityModuleFactory
- * already applies to list/get/create/update's filters. Access control
- * is NOT a separate allow-list here: aggregate() calls through to
- * ErpNextConnector using the caller's own UserCredential, so ERPNext's
- * own DocPerm decides what rows exist to aggregate over, exactly as it
- * would for that same person calling <entity>.list — a role that can't
- * list Purchase Orders can't get an average Purchase Order value
- * either. roles.policy.ts's "analytics.aggregate"/"analytics.percentage"
- * grants are only about whether a role sees the feature at all, not a
- * second data boundary.
- */
-// Confirmed live 2026-08-15: "show me a bar chart of leads broken down by
-// status" made the model retry entityKey:"lead" against analytics.aggregate
-// several times across two separate turns, in every argument shape it
-// could think of — it was the exactly correct guess every time — and
-// every single one was rejected as "Unknown entity". Root cause: "lead"
-// is deliberately hand-written in modules/crm/index.ts (crm.list_leads/
-// get_lead/create_lead/update_lead_status) instead of going through
-// entityModuleFactory, so it was never added to ENTITY_CONFIGS — but
-// erpnextConnector.ts's aggregate()/list()/get() resolve purely off
-// ERPNEXT_ENTITY_MAP (entityMaps/crm.ts's own "lead" mapping — the exact
-// same mapping crm.list_leads itself already calls through). Fixed here
-// as an explicit `"lead"` addition below at the time. UPDATE 2026-08-19:
-// a SECOND, separate "lead" orphan gap (same root cause, different
-// consumer — the relay's own missing lead.list/lead.get tool
-// registration, see config/modules/crm/entity/lead.ts's own doc comment)
-// led to actually registering a real LEAD_ENTITY in ENTITY_CONFIGS, so
-// the explicit `"lead"` addition below is now redundant (Set dedupes it
-// harmlessly) — left in place rather than removed, since this module
-// should never silently regress back to rejecting "lead" again if
-// LEAD_ENTITY is ever renamed/removed from ENTITY_CONFIGS for some
-// unrelated reason.
-const VALID_ENTITY_KEYS = new Set([...ENTITY_CONFIGS.map((c) => c.entityKey), "lead"]);
+const VALID_ENTITY_KEYS = new Set(ENTITY_CONFIGS.map((c) => c.entityKey));
 
 // Real, live-found gap (2026-08-26, confirmed via real interaction_log
 // traffic): a metric's own "name" is genuinely optional in this tool's
@@ -183,7 +140,7 @@ export const analyticsModule: MCPModule = {
         For a monthly trend (e.g. "last 6 months"), use groupByPeriod:"month" + periodField (the real date field, e.g. "posting_date") + periods (default 6) INSTEAD of groupBy — one call returns one real group per calendar month, never guess/compute date ranges yourself. metrics also works with groupByPeriod (one named value per month per metric) — op/field alone still works too for a single measure.
         For a chart, add chart:{type,title} (type: bar|line|pie|donut) alongside groupBy or groupByPeriod — the real fetched groups are built into the chart for you automatically, no separate chart.build call needed.`,
       module: "utilities",
-      promptRules: [ANALYTICS_RULES, ANALYTICS_MODULE],
+      promptRules: [ANALYTICS_RULES],
       parameters: {
         type: "object",
         properties: {
@@ -368,7 +325,7 @@ export const analyticsModule: MCPModule = {
       name: "analytics.percentage",
       description: `Percentage of records matching condition. filters=numerator, ofFilters=denominator (optional).`,
       module: "utilities",
-      promptRules: [ANALYTICS_RULES, ANALYTICS_MODULE],
+      promptRules: [ANALYTICS_RULES],
       parameters: {
         type: "object",
         properties: { entityKey: { type: "string" }, filters: { type: "object" }, ofFilters: { type: "object" } },
@@ -408,7 +365,7 @@ export const analyticsModule: MCPModule = {
       name: "analytics.calculate",
       description: `Derived metrics over values you already have. ops: sum|avg|median|min|max|variance|stddev|growth (growth = [before,after]).`,
       module: "utilities",
-      promptRules: [ANALYTICS_RULES, ANALYTICS_MODULE],
+      promptRules: [ANALYTICS_RULES],
       parameters: {
         type: "object",
         properties: { values: { type: "array", items: { type: "number" } }, op: { type: "string", enum: ["sum", "avg", "median", "min", "max", "variance", "stddev", "growth"] } },
@@ -444,7 +401,7 @@ export const analyticsModule: MCPModule = {
       name: "analytics.correlate",
       description: `Pearson correlation between two series. Returns {coefficient, direction, strength, pairCount}.`,
       module: "utilities",
-      promptRules: [ANALYTICS_RULES, ANALYTICS_MODULE],
+      promptRules: [ANALYTICS_RULES],
       parameters: {
         type: "object",
         properties: { valuesA: { type: "array", items: { type: "number" } }, valuesB: { type: "array", items: { type: "number" } } },

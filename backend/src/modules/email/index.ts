@@ -2,18 +2,6 @@ import { MCPModule } from "../../core/types";
 import { mailboxConnector } from "../../providers/mail/stubMailboxConnector";
 import { businessEmailStore } from "../../core/businessEmailStore";
 
-/**
- * Read side is real: "list" reads erpdatabuild's simulated inbox
- * (business_emails schema — see core/businessEmailStore.ts,
- * erpdatabuild's simulate_email_activity.py), scoped to the calling
- * user's own real credentialed inbox. Send side is still a STUB in the
- * sense that no real outbound delivery happens (see
- * providers/mail/stubMailboxConnector.ts for exactly where a real IMAP/
- * SMTP or Gmail/Graph implementation plugs in) — "draft" composes but
- * does not send; "send" DOES actually record a send (durably, via
- * mailboxConnector.send -> sentEmailStore) so the demo has a real,
- * inspectable loop — the frontend's Email tab Sent view reads it back.
- */
 export const emailModule: MCPModule = {
   name: "email",
   description: "Read, draft, and send email (external MCP)",

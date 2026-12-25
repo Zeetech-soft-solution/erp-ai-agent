@@ -8,7 +8,7 @@
  *   3. Delegation loop
  */
 import type { StepOutcome, TurnStep } from "./types";
-import type { AgentAnswer, AgentTask } from "../../agentClient/a2a";
+import type { AgentResult, DelegateTask } from "../../agentKit";
 import { notIncluded } from "../../structure/notIncluded";
 
 /** 1. Question loop: until the question is answered or stopped. */
@@ -22,6 +22,6 @@ export async function fetchLoop(_turnId: string, _result: unknown): Promise<Step
 }
 
 /** 3. Delegation loop: tasks to specialist agents, their answers brought back. */
-export async function delegationLoop(_tasks: AgentTask[]): Promise<AgentAnswer[]> {
+export async function delegationLoop(_tasks: DelegateTask[]): Promise<AgentResult[]> {
   return notIncluded("loops.delegationLoop");
 }

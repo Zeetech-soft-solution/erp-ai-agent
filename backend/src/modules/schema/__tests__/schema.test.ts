@@ -1,9 +1,10 @@
+import { ENTITY_CONFIGS } from "../../../config/entities.config";
 import { listTables, getTableSchema, entityLiveEnumFields, mergeLiveEnumValues } from "../index";
 
 describe("listTables", () => {
   it("returns every real table name", () => {
     const result = listTables();
-    expect(result.tables.length).toBeGreaterThan(10);
+    expect(result.tables.length).toBe(4);
     expect(result.tables.some((t) => t.tableName === "sales_invoice")).toBe(true);
     expect(result.tables.some((t) => t.tableName === "customer")).toBe(true);
   });
@@ -48,7 +49,6 @@ describe("getTableSchema", () => {
   it("query mode returns matching real table NAMES, not full schemas", () => {
     const result = getTableSchema({ query: "invoice" });
     expect(result.schema).toContain("sales_invoice");
-    expect(result.schema).toContain("purchase_invoice");
     // A name-only listing, not a full field-by-field schema dump.
     expect(result.schema).not.toContain("TABLE sales_invoice (");
   });
@@ -64,18 +64,16 @@ describe("getTableSchema", () => {
   });
 });
 
-// Real, live-found bug (2026-08-24, interaction_log 3134): "Unpaid" is a
-// technically-valid ERPNext status but never actually occurs in this
-// tenant's real data (only Paid/Overdue do) — the static ENUM list
-// invited exactly that wrong guess. See these functions' own doc
-// comments in ../index.ts for the full mechanism.
 describe("entityLiveEnumFields", () => {
   it("names the one field configured with fieldValues for a real entity", () => {
     expect(entityLiveEnumFields("sales_invoice")).toEqual(["status"]);
   });
 
-  it("names EVERY field for a real entity configuring more than one (issue: status AND priority)", () => {
-    expect(entityLiveEnumFields("issue")).toEqual(["status", "priority"]);
+  it("names EVERY field for a real entity configuring more than one", () => {
+    const invoice = ENTITY_CONFIGS.find((c) => c.entityKey === "sales_invoice")!;
+    invoice.fieldValues = { ...invoice.fieldValues, kind: ["A", "B"] };
+    expect(entityLiveEnumFields("sales_invoice")).toEqual(["status", "kind"]);
+    delete invoice.fieldValues.kind;
   });
 
   it("returns an empty array for a real entity with no fieldValues configured at all", () => {

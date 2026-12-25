@@ -2,28 +2,6 @@ import { MCPModule } from "../../core/types";
 import { workflowActionStore } from "../../core/workflowActionStore";
 import { systemConnector } from "../../config/system.config";
 
-/**
- * 2026-08-23, explicit user request: switched from the simulated
- * businessEmailStore/workflowActionStore-only stub to the REAL ERPNext
- * "issue" entity (systemConnector.list/update) — this now actually
- * reads/writes real Issue records, not a separate simulated store.
- *
- * tickets.resolve is a HYBRID, not a full switch: ISSUE_ENTITY's real
- * canonicalFields (config/modules/support/entity/issue.ts) are
- * ["id","subject","customer","customer_name","contact","raised_by",
- * "status","priority","opening_date","description"] — there is no real
- * resolution-notes field. toNativeData() (erpnext/entityMap.ts) silently
- * DROPS any canonicalData key with no native mapping (a console.warn,
- * not an error) — passing resolutionNote straight into
- * systemConnector.update would silently lose it, not save it. So:
- * status:"Resolved" goes to the REAL ERPNext record (a real field, a
- * real mutation); resolutionNote stays in workflowActionStore (the
- * durable audit log this module already used) since there's nowhere
- * real on the Issue doctype itself to put free text. Same reasoning for
- * tickets.list dropping "assigned_to" as a filter — also not a real
- * canonical field on this entity (Frappe assignment is a separate
- * mechanism, not a plain field) — filtering on it would silently no-op.
- */
 export const ticketsModule: MCPModule = {
   name: "tickets",
   description: "Support tickets (Issue doctype).",

@@ -15,6 +15,8 @@ import { schemaModule } from "./modules/schema";
 import { dataServerModule } from "./modules/dataServer";
 import { knowledgeModule } from "./modules/knowledge";
 import { trendsModule } from "./modules/trends";
+import { buildAgentsModule } from "./modules/agents";
+import { OpenAIProvider } from "./providers/llm/openaiProvider";
 import { buildEntityModules } from "./core/entityModuleFactory";
 import { ENTITY_CONFIGS } from "./config/entities.config";
 import { buildWorkflowModules } from "./core/workflowToolFactory";
@@ -53,7 +55,20 @@ const AVAILABLE_MODULES: Record<string, any> = {
   data_server: dataServerModule,
   knowledge: knowledgeModule,
   trends: trendsModule,
+  agents: buildAgentsModule(new OpenAIProvider()),
 };
+
+/**
+ * Modules written for one document. They load only when the semantic model has it: add the
+ * document's YAML and its binding, and the module's tools are there.
+ */
+const NEEDS_DOCUMENTS: Record<string, string[]> = {
+  tickets: ["issue"],
+  project_issue: ["project_issue"],
+  payment_entry_actions: ["payment_entry"],
+  inbox_actions: ["communication", "notification_log"],
+};
+const documentsInModel = new Set(ENTITY_CONFIGS.map((c) => c.entityKey));
 
 // Shared with core/policyDocumentStore.ts so admin-uploaded policy
 // documents embed into the same vector space prompts are matched
@@ -87,6 +102,11 @@ export function bootstrapModules() {
     const mod = AVAILABLE_MODULES[trimmed];
     if (!mod) {
       console.warn(`[bootstrap] Unknown module "${name}" in ACTIVE_MODULES — skipping`);
+      continue;
+    }
+    const missing = (NEEDS_DOCUMENTS[trimmed] || []).filter((d) => !documentsInModel.has(d));
+    if (missing.length) {
+      console.log(`[bootstrap] ${trimmed}: not loaded, the semantic model has no ${missing.join(", ")}`);
       continue;
     }
     moduleRegistry.register(mod);

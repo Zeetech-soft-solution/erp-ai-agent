@@ -1,0 +1,16 @@
+name: sales_invoice
+domain: selling
+ai_context:
+  synonyms: [ invoice, invoices, sales_invoices ]
+fields:
+  - id
+  - customer: { links_to: customer }
+  - status: { values: [ Draft, Return, Credit Note Issued, Submitted, Paid, Partly Paid, Unpaid, Unpaid and Discounted, Partly Paid and Discounted, Overdue and Discounted, Overdue, Cancelled, Internal Transfer ] }
+  - total
+  - outstanding_amount
+  - due_date
+  - date
+  - source_sales_order: { links_to: sales_order }
+actions:
+  operations: [ list, get ]
+rules: []

@@ -1,0 +1,9 @@
+# This company's own layer, added on top of the model and the ERP's bindings. It only adds:
+#   objects/<domain>/<name>.yaml    a document of your own (same shape as semantic/model/objects),
+#                                   or more fields for a document that is already in the model
+#   bindings/<domain>/<name>.yaml   how your ERP stores it (same shape as semantic/<erp>/objects)
+# List each file here, then run: npm run semantic:build
+version: "0.1"
+name: my_company
+objects: []
+bindings: []

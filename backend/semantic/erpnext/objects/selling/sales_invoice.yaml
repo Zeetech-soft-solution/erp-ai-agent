@@ -1,0 +1,13 @@
+object: sales_invoice
+native: Sales Invoice
+fields:
+  id: name
+  customer: customer
+  status: status
+  total: grand_total
+  outstanding_amount: outstanding_amount
+  due_date: due_date
+  date: posting_date
+# A field read from the document's lines: the earlier document each line came from.
+from_lines:
+  source_sales_order: { table: items, field: sales_order, links_to: sales_order }

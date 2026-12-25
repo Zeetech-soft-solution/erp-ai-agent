@@ -7,15 +7,12 @@ import { EmailItem, SentEmailItem } from "./types";
  * docs/ARCHITECTURE.md's "Support and Email... meant to integrate an
  * external helpdesk/mailbox" note - this is that surface). Reply/action
  * work itself always happens through chat (see pages/Email.tsx), never a
- * method on this service - there's no "fake instant reply" path. Senders
- * are real accounts from the actual employee dataset, not fabricated
- * addresses - so a demo can point at an inbox and the identity behind it
- * is a real, working login.
+ * method on this service - there's no "fake instant reply" path.
  */
 const SAMPLE: EmailItem[] = [
   {
     id: "e1",
-    from: "amit.pillai52@sunriseelectronics.example.in",
+    from: "testuser@example.com",
     subject: "Re: Delivery timeline for SA-3000 batch",
     preview: "Thanks for the update - can you confirm the revised delivery date in writing?",
     receivedAt: "2026-08-03T06:40:00Z",
@@ -24,7 +21,7 @@ const SAMPLE: EmailItem[] = [
   },
   {
     id: "e2",
-    from: "prakash.nair34@sunriseelectronics.example.in",
+    from: "testuser@example.com",
     subject: "PO-2026-00318 - receipt discrepancy",
     preview: "We received 40 units against an order of 50. Please advise on the remaining quantity.",
     receivedAt: "2026-08-02T15:05:00Z",
@@ -34,7 +31,7 @@ const SAMPLE: EmailItem[] = [
   },
   {
     id: "e3",
-    from: "rahul.kapoor50@sunriseelectronics.example.in",
+    from: "testuser@example.com",
     subject: "Quotation approval needed",
     preview: "Can you approve QTN-2026-00042 before end of day? Customer is waiting.",
     receivedAt: "2026-08-02T11:20:00Z",
@@ -43,7 +40,7 @@ const SAMPLE: EmailItem[] = [
   },
   {
     id: "e4",
-    from: "vidya.subramaniam16@sunriseelectronics.example.in",
+    from: "testuser@example.com",
     subject: "Invoice query - SINV-2026-00981",
     preview: "The invoice total doesn't match our PO. Could you double check the line items?",
     receivedAt: "2026-08-01T09:50:00Z",

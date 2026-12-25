@@ -1,15 +1,17 @@
 {
   "name": "erp-agent-backend",
   "version": "0.2.0",
-  "description": "Extensible role-based ERPNext AI agent server",
+  "description": "Role-based AI agent server for one ERP, built on a semantic model",
   "main": "dist/server.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
-    "build": "tsc",
+    "build": "npm run semantic:check && tsc",
     "start": "node dist/server.js",
     "test": "jest",
     "test:coverage": "jest --coverage",
-    "knowledge:index": "ts-node-dev --transpile-only src/scripts/indexKnowledge.ts"
+    "knowledge:index": "ts-node-dev --transpile-only src/scripts/indexKnowledge.ts",
+    "semantic:build": "node tools/semantic/compile.js",
+    "semantic:check": "node tools/semantic/compile.js --check"
   },
   "dependencies": {
     "axios": "^1.7.2",
@@ -33,9 +35,11 @@
     "@types/pdf-parse": "^1.1.5",
     "@types/pdfkit": "^0.17.6",
     "@types/pg": "^8.11.6",
+    "ajv": "^8.20.0",
     "jest": "^30.4.2",
     "ts-jest": "^29.4.12",
     "ts-node-dev": "^2.0.0",
-    "typescript": "^5.4.5"
+    "typescript": "^5.4.5",
+    "yaml": "^2.9.1"
   }
 }

@@ -102,12 +102,6 @@ describe("searchTools", () => {
 });
 
 describe("searchTools — no longer surfaces business_rules (2026-08-23, explicit user request)", () => {
-  // Real production entity ("quotation" — config/modules/selling/rules.ts,
-  // one of the two currently-populated modules with a real RuleSet) —
-  // proves the removal holds even for a doctype that DOES have real
-  // registered rules, not just an absence-of-data coincidence. The real
-  // enforcement (businessRuleEngine.ts, gateway.ts's callTool()) is
-  // untouched — this only confirms the PRE-CALL surfacing is gone.
   const QUOTATION_CANDIDATES: ToolDefinition[] = [
     entityTool("quotation.create", "selling", "quotation", "create", "Create a new quotation."),
     entityTool("quotation.update", "selling", "quotation", "update", "Update an existing quotation."),

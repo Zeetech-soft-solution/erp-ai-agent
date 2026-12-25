@@ -4,9 +4,9 @@ An AI agent for ERP that a business can trust with real work: it reasons in plai
 language, works through the ERP's own documents, workflows and permissions, and never
 acts outside them.
 
-This distribution ships the **structure** of that architecture: its parts, their roles and
-the contracts between them. Parts marked *structure only* contain the file, its role and
-its types; the implementation, and every prompt, menu and rule text, are not included.
+This page is the design of the whole agent. Most of it is built in this repository: the semantic model, the tools, the
+question loop, the specialist agents, analytics, reports, the knowledge base and the log. Parts marked *structure only*
+below hold the file, its role and its types; their implementation is yours to write. No prompt or rule text is included.
 
 ## Principles
 
@@ -39,10 +39,10 @@ its types; the implementation, and every prompt, menu and rule text, are not inc
 | **Display** | tables, cards and buttons are drawn from real results, never typed by the model |
 | **Documents** | a document's comments, activity and attachments are read as the ERP shows them; additions only after the user agrees |
 | **Scanned documents** | a photo or PDF is read and proposed as an ERP document; nothing is created without confirmation |
-| **Specialists** | focused agents run as their own services, each scoped to its own tools and limits |
+| **Specialists** | focused agents take a task, each scoped to its own tools and limits, one level deep |
 | **Language** | the user asks in their own words and language; the agent answers in the same |
 | **Audit** | every question, call and answer is logged with who asked and what ran |
-| **Extensibility** | a new ERP is a connector; a new document type is configuration, not code |
+| **Extensibility** | a new ERP is a connector; a new document is a YAML file, not code |
 | **Cost** | usage is measured and capped; small tool sets and results by name keep every call short |
 
 ## How it stays controllable
@@ -65,10 +65,11 @@ The control points are named in `core/controls.ts`.
 ## One deployment
 
 ```
-ERP (ERPNext) ── connector ── engine (main agent) ── chat UI
-                                  │
-                                  ├── specialist agent services (optional)
-                                  └── analytics engine
+ERP ── connector ── engine (main agent) ── chat UI
+                       │
+                       ├── semantic model   (the YAML, built into the server)
+                       ├── specialist agents (in the same server)
+                       └── analytics engine
 ```
 
 ## Loops
@@ -81,22 +82,26 @@ Three loops carry a question (`core/turn/loops.ts`):
 
 ## Parts
 
-| Part | Folder |
-|---|---|
-| Agents and delegation | `agentKit/`, `agentClient/`, `modules/agents/` |
-| Deep analysis | `modules/execution/` |
-| Question steps and loops | `core/turn/` |
-| Controls | `core/controls.ts` |
-| Multi-company | `core/companyScope.ts` |
-| Results | `modules/results/` |
-| Earlier questions | `modules/conversationHistory/` |
-| Named analyses | `modules/analyticsCatalog/` |
-| Next steps and approvals | `workflow/`, `modules/documentActions/` |
-| Document activity | `modules/documentActivity/` |
-| Connector | `connector/registry.ts` |
-| Menu | `config/toolGroups.ts`, `systemPrompt/moduleMenu.ts` |
+| Part | Where | State |
+|---|---|---|
+| Semantic model | `semantic/`, `tools/semantic/`, `config/semantic/` | built, four sample documents |
+| Agents and delegation | `agent/agents/`, `agentKit/`, `modules/agents/` | built, two sample agents |
+| Question loop | `core/reasoningEngine.ts` | built |
+| Tool selection | `core/toolRelevanceFilter.ts`, `modules/toolDiscovery/` | built |
+| Business rules | `rules` in the YAML, `config/semantic/rules.ts`, `core/businessRuleEngine.ts` | built, none ship |
+| Processes | `semantic/model/processes/`, `core/workflowEngine.ts` | built, none ship |
+| Long questions in short stretches | `core/turn/` | structure only |
+| Deep analysis | `modules/execution/` | structure only |
+| Controls | `core/controls.ts` | structure only |
+| Multi-company | `core/companyScope.ts` | structure only |
+| Results by name | `modules/results/` | structure only |
+| Earlier questions | `modules/conversationHistory/` | structure only |
+| Named analyses | `modules/analyticsCatalog/` | structure only |
+| Next steps and approvals | `workflow/`, `modules/documentActions/` | structure only |
+| Document activity | `modules/documentActivity/` | structure only |
+| Several ERPs at once | `connector/registry.ts` | structure only |
 
 ## Your own text
 
-The system prompt files, the menu, agent instructions, hints and rule blocks ship
-**empty**. The file names show where each piece of text goes; the text is yours to write.
+The prompt blocks (`agent/prompts/`), the domain texts (`semantic/model/domains/`), the agents' instructions, the
+documents' descriptions and the rules ship **empty**. The files show where each text goes; the text is yours to write.

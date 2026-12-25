@@ -20,12 +20,12 @@ describe("generateReportPdf", () => {
         { account: "Expenses", debit: 320000, credit: 0 },
       ]);
       const { filename, buffer } = await generateReportPdf(
-        { source: "named_report", reportKey: "profit_and_loss", filters: { from_date: "2026-01-01", to_date: "2026-03-31" } },
+        { source: "named_report", reportKey: "sales_register", filters: { from_date: "2026-01-01", to_date: "2026-03-31" } },
         CREDENTIAL
       );
-      expect(systemConnector.runReport).toHaveBeenCalledWith("profit_and_loss", CREDENTIAL, { from_date: "2026-01-01", to_date: "2026-03-31" });
+      expect(systemConnector.runReport).toHaveBeenCalledWith("sales_register", CREDENTIAL, { from_date: "2026-01-01", to_date: "2026-03-31" });
       expect(systemConnector.list).not.toHaveBeenCalled();
-      expect(filename).toBe("profit_and_loss.pdf");
+      expect(filename).toBe("sales_register.pdf");
       expect(Buffer.isBuffer(buffer)).toBe(true);
       expect(buffer.slice(0, 4).toString()).toBe("%PDF");
     });
@@ -51,10 +51,10 @@ describe("generateReportPdf", () => {
         { id: "QTN-0001", customer: "Acme Corp", grand_total: 12000 },
         { id: "QTN-0002", customer: "Globex Inc", grand_total: 8500 },
       ]);
-      const { filename, buffer } = await generateReportPdf({ source: "entity_query", entityKey: "quotation", filters: { status: "Open" } }, CREDENTIAL);
-      expect(systemConnector.list).toHaveBeenCalledWith("quotation", CREDENTIAL, { filters: { status: "Open" }, limit: REPORT_ROW_CAP });
+      const { filename, buffer } = await generateReportPdf({ source: "entity_query", entityKey: "sales_order", filters: { status: "To Bill" } }, CREDENTIAL);
+      expect(systemConnector.list).toHaveBeenCalledWith("sales_order", CREDENTIAL, { filters: { status: "To Bill" }, limit: REPORT_ROW_CAP });
       expect(systemConnector.runReport).not.toHaveBeenCalled();
-      expect(filename).toBe("quotation_report.pdf");
+      expect(filename).toBe("sales_order_report.pdf");
       expect(buffer.slice(0, 4).toString()).toBe("%PDF");
     });
 

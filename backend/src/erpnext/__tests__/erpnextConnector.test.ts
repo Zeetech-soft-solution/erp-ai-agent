@@ -1,3 +1,4 @@
+import { ERPNEXT_ENTITY_MAP } from "../entityMap";
 import axios from "axios";
 import { toFilterTriple, buildNoNativeFieldMappingError, ErpNextConnector } from "../erpnextConnector";
 
@@ -130,36 +131,10 @@ describe("toFilterTriple", () => {
 // genuinely has none of these; compensation lives on the linked Salary
 // Structure Assignment (ctc) or a specific Salary Slip (net_pay).
 describe("buildNoNativeFieldMappingError", () => {
-  const EMPLOYEE_FIELDS = ["id", "display_name", "department", "designation", "status", "email"];
-
-  it("still states the real canonical fields, same as before the redirect existed", () => {
-    const message = buildNoNativeFieldMappingError("employee", "salary", EMPLOYEE_FIELDS);
-    expect(message).toContain('"salary" has no native mapping for "employee"');
-    expect(message).toContain(EMPLOYEE_FIELDS.join(", "));
-  });
-
-  it.each(["salary", "ctc", "net_pay", "pay", "compensation"])(
-    "redirects a known employee-compensation field guess (%s) to the real entity that holds it",
-    (field) => {
-      const message = buildNoNativeFieldMappingError("employee", field, EMPLOYEE_FIELDS);
-      expect(message).toMatch(/salary_structure_assignment\.ctc|salary_slip\.net_pay/);
-    }
-  );
-
-  it("is case-insensitive on the field guess", () => {
-    expect(buildNoNativeFieldMappingError("employee", "SALARY", EMPLOYEE_FIELDS)).toContain("salary_structure_assignment.ctc");
-    expect(buildNoNativeFieldMappingError("employee", "CTC", EMPLOYEE_FIELDS)).toContain("salary_structure_assignment.ctc");
-  });
-
-  it("adds no redirect for an entity/field pair with no known confusion", () => {
-    const message = buildNoNativeFieldMappingError("quotation", "made_up_field", ["id", "status", "total"]);
-    expect(message).not.toMatch(/salary_structure_assignment|salary_slip/);
-    expect(message).toBe('"made_up_field" has no native mapping for "quotation" — the real canonical fields for this entity are: id, status, total. Use one of those as "field".');
-  });
-
-  it("adds no redirect for an unrelated field on employee (not a compensation guess)", () => {
-    const message = buildNoNativeFieldMappingError("employee", "made_up_field", EMPLOYEE_FIELDS);
-    expect(message).not.toMatch(/salary_structure_assignment|salary_slip/);
+  it("names the real fields, so the model can correct itself", () => {
+    expect(buildNoNativeFieldMappingError("sales_order", "made_up_field", ["id", "status", "total"])).toBe(
+      '"made_up_field" has no native mapping for "sales_order" — the real canonical fields for this entity are: id, status, total. Use one of those as "field".'
+    );
   });
 });
 
@@ -215,11 +190,19 @@ describe("ErpNextConnector.createPaymentEntryForInvoice", () => {
     payment_type: "Receive",
     party_type: "Customer",
     party: "Suryodaya Controls LLP",
-    paid_to: "Cash - SEMPL",
+    paid_to: "Cash",
     paid_amount: 92416,
     received_amount: 92416,
     references: [{ reference_doctype: "Sales Invoice", reference_name: "ACC-SINV-2026-00973", allocated_amount: 92416 }],
   };
+
+  // Payment entry is not one of the sample documents: this deployment adds it.
+  beforeAll(() => {
+    ERPNEXT_ENTITY_MAP.payment_entry = { doctype: "Payment Entry", fieldMap: { id: "name", party: "party", status: "status", amount: "paid_amount" } };
+  });
+  afterAll(() => {
+    delete ERPNEXT_ENTITY_MAP.payment_entry;
+  });
 
   beforeEach(() => {
     jest.clearAllMocks();

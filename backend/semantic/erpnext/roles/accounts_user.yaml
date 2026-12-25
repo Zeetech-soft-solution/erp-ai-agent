@@ -1,0 +1,8 @@
+role: Accounts User
+tools:
+  - customer.list
+  - customer.get
+  - sales_invoice.list
+  - sales_invoice.get
+  - accounting.report.accounts_receivable
+  - accounting.report.sales_register

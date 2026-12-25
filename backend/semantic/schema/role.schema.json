@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "role",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "role",
+    "tools"
+  ],
+  "properties": {
+    "role": {
+      "type": "string"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

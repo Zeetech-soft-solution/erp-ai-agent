@@ -1,7 +1,7 @@
 import { MCPModule } from "../../core/types";
 import { ENTITY_CONFIGS } from "../../config/entities.config";
 import { resolveEntityKey } from "../../core/entityUtils";
-import { DATA_QUERY_DISCIPLINE } from "../../systemPrompt/core/dataQueryDiscipline";
+import { DATA_QUERY_DISCIPLINE } from "../../systemPrompt/blocks";
 
 /**
  * Real, explicit product ask (2026-08-20): "rename schema_search...
@@ -73,11 +73,6 @@ function toSchemaText(c: (typeof ENTITY_CONFIGS)[number]): string {
   return text;
 }
 
-/** Shared by the local engine's normal handler dispatch and the relay's
- *  own in-process branch (same "no ERPNext round trip, no session-
- *  specific access boundary of its own" reasoning tools.search's
- *  searchTools() already documents — this is pure, already-loaded
- *  config, identical regardless of who's asking). */
 export function getTableSchema(args: { tableName?: string; query?: string }): { schema: string } {
   const tableName = resolveEntityKey((args.tableName || "").trim().toLowerCase());
   if (tableName) {
@@ -121,38 +116,11 @@ export function getTableSchema(args: { tableName?: string; query?: string }): { 
   return { schema: `Matching tables: ${matches.map((c) => c.entityKey).join(", ")} — call again with the exact "tableName" for one's real schema.` };
 }
 
-// Real, live-found bug (2026-08-24, interaction_log 3134): fieldValues
-// (the ENUM(...) list toSchemaText shows above) is a static, hand-
-// maintained list of every value ERPNext's OWN DocType definition
-// theoretically allows — genuinely correct as a schema, but a real
-// tenant's actual data very often uses only a SUBSET of it. Confirmed
-// live: Sales Invoice status is documented as one of 13 possible
-// values, this tenant's real data only ever has "Paid"/"Overdue" — the
-// model picked the technically-valid-but-never-actually-used "Unpaid"
-// and got a genuine, structurally-guaranteed zero. A written warning in
-// the entity's own description ("status labels vary by tenant...")
-// didn't stick reliably — the real, portable fix is showing the field's
-// REAL values for THIS tenant, not asking the model to remember not to
-// trust a list it was just handed. entityLiveEnumFields names EVERY
-// field (if any) that needs this live lookup for a given table — real
-// live check found most entities configure exactly one (almost always
-// "status"), but "issue" (Support Ticket) genuinely configures two
-// ("status" AND "priority") — only handling the first would silently
-// leave "priority" guessable, the exact same bug class this exists to
-// close.
 export function entityLiveEnumFields(tableName: string): string[] {
   const c = ENTITY_CONFIGS.find((c) => c.entityKey === tableName);
   return c?.fieldValues ? Object.keys(c.fieldValues) : [];
 }
 
-// Pure, testable merge: swaps the static ENUM(...) list for that one
-// field with the real distinct values actually found in this tenant's
-// data (see relayReasoningEngine.ts's own live-enum-discovery branch —
-// reuses the SAME real continueAggregateFetch op:"count"/groupBy
-// machinery analytics.aggregate/execute_query already use, never a new
-// plugin capability). An empty liveValues list (a genuinely empty
-// table, or the live lookup hasn't run yet) leaves the static list
-// untouched rather than showing a misleading empty ENUM().
 export function mergeLiveEnumValues(schemaText: string, field: string, liveValues: string[]): string {
   if (!liveValues.length) return schemaText;
   const pattern = new RegExp(`${field} \\([^)]*\\)`);

@@ -7,10 +7,10 @@ in-house system, because `SystemConnector` only assumes a business
 system has: things you can list/get/create/update, users with roles,
 and a way to verify credentials. That's it.
 
-1. `sap/entityMap.ts` — same shape as `erpnext/entityMap.ts`: for each
-   canonical entityKey ("lead", "sales_order", ...) declare which SAP
-   object/BAPI/OData entity it maps to, and a `fieldMap` from canonical
-   field names to SAP's native field names.
+1. `semantic/sap/` — same shape as `semantic/erpnext/`: for each document of
+   the model, which SAP object/BAPI/OData entity it is and each field's
+   native name, plus SAP's own roles and reports. Point the `ERP` folder in
+   `tools/semantic/compile.js` and its output at it.
 2. `sap/sapConnector.ts` — implement `SystemConnector` (see
    `core/types.ts`): `loginWithPassword`, `loginWithApiKey`,
    `getUserRoles`, `list`, `get`, `create`, `update`. Every
@@ -22,16 +22,12 @@ and a way to verify credentials. That's it.
    integration method you use — that detail never leaves this file.
 3. In `config/system.config.ts`, add `sap: () => new SapConnector()`
    to `PROVIDERS`, and set `SYSTEM_PROVIDER=sap` in `.env`.
-4. Update `config/entities.config.ts` if the new system's canonical
-   field coverage differs — `EntityConfig.canonicalFields` is shared
-   across every system, so keep it to fields every intended system can
-   actually supply, or handle missing fields gracefully in the connector.
-5. If the new domain needs its own approval/process logic, add its
-   state machines to `config/workflows.config.ts` the same way — see
-   `core/workflowEngine.ts`. Workflows are as system-agnostic as
-   entities: they operate purely on canonical fields through
-   `systemConnector`.
+4. Keep the model (`semantic/model/`) to fields the system can supply; the
+   build refuses a field with no binding.
+5. If the new domain needs its own approval/process logic, add it to
+   `semantic/model/processes/`. Processes are as system-agnostic as
+   documents: they work on canonical fields through `systemConnector`.
 
-Nothing in `core/`, `modules/crm/`, `core/entityModuleFactory.ts`,
+Nothing in `core/`, `core/entityModuleFactory.ts`,
 `core/workflowEngine.ts`, `core/gateway.ts`, `core/reasoningEngine.ts`,
 or any route needs to change. That's the entire point of the boundary.

@@ -1,10 +1,12 @@
+import { MODEL_OBJECTS } from "../../config/semantic/model.generated";
 import { MCPModule } from "../../core/types";
 import { systemConnector } from "../../config/system.config";
 import { runPythonAnalysis } from "../../core/pythonAnalysis";
 
 // Entities whose canonical rows carry the "date" and "total" fields the
 // monthly_trend analysis reads (its data contract).
-const TREND_ENTITIES = ["sales_invoice", "purchase_invoice", "sales_order", "purchase_order", "quotation"];
+/** Documents of the model with their own date and a total: what a monthly trend can be made of. */
+const TREND_ENTITIES = MODEL_OBJECTS.filter((o) => o.canonicalFields.includes("date") && o.canonicalFields.includes("total")).map((c) => c.entityKey);
 const ROW_CAP = 5000;
 
 /**

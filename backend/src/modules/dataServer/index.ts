@@ -3,7 +3,7 @@ import { systemConnector } from "../../config/system.config";
 import { ENTITY_CONFIGS } from "../../config/entities.config";
 import { EntityUtils, resolveEntityKey, stripDottedPrefix, stripFieldQualifiers } from "../../core/entityUtils";
 import { resolveRelativePeriod } from "../../core/relativePeriods";
-import { DATA_QUERY_DISCIPLINE } from "../../systemPrompt/core/dataQueryDiscipline";
+import { DATA_QUERY_DISCIPLINE } from "../../systemPrompt/blocks";
 
 const VALID_ENTITY_KEYS = EntityUtils.realEntityKeys();
 
@@ -32,18 +32,6 @@ function uniqueImplicitMetricName(field: string | undefined, op: string, existin
   return `${base}_${n}`;
 }
 
-// Real, live-found bugs (interaction_log 3090; "every customer's overdue
-// + paid/unpaid counts"): once a query gets non-trivial the model reaches
-// for SQL-schema habits none of which are real names in this tool's own
-// schema — "table.field" qualifiers (groupBy:"customer.display_name",
-// metrics[].field:"sales_invoice.outstanding_amount", filter keys like
-// "sales_invoice.status"), "_id"-suffixed group keys (groupBy:"customer_id"),
-// and alias entity names (entityKey:"invoice"). Each failure made the
-// model conclude the query was "restricted" and give up — a false
-// capability denial. Repaired deterministically here, in one place,
-// before anything runs — every canonical field is bare and never ends
-// in "_id", so the strips are lossless no-ops on an already-correct
-// call. All of it lives in core/entityUtils.ts (EntityUtils).
 function normalizeFilterKeys(filters: any): any {
   if (!filters || typeof filters !== "object") return filters;
   const out: Record<string, any> = {};
@@ -91,25 +79,6 @@ export function performJoin(
   leftFields?: string[],
   rightFields?: string[],
   limit = JOIN_ROW_CAP,
-  // Real, live-found bug (2026-08-24, interaction_log 3105): a real
-  // "customer phone + count of paid/unpaid invoices" query chained TWO
-  // separate one-to-many joins onto the same base — customer->contact
-  // (enrichment only, just fetching a phone number) AND customer->
-  // sales_invoice (the entity actually being counted/summed). Confirmed
-  // live against real data: many companies have 7-10 real Contact rows
-  // each (Patel Systems: 10, Menon Electricals: 10, ...) — the correct
-  // one-to-many fan-out semantics above (every left row × every matching
-  // right row) is exactly right for sales_invoice, but applied to
-  // contact too, it multiplied every invoice by however many contacts
-  // that customer had (10 contacts x 3 real invoices = 30 merged rows
-  // for one customer), inflating paid/unpaid counts and total_due by
-  // that same multiplier. `dedupRightPerKey` caps this ONE join step to
-  // its first real match per key instead — real fan-out semantics stay
-  // exactly correct for the step that's actually being aggregated
-  // (sales_invoice), while a step used purely to carry a display field
-  // (contact) can never multiply anything. The caller (relayReasoningEngine.ts's
-  // join-chain handler) decides per step whether that step's own fields
-  // feed groupBy/metrics at all — only a step that doesn't gets deduped.
   dedupRightPerKey = false
 ): { rows: Record<string, any>[]; matchedCount: number; leftCount: number; rightCount: number; truncated: boolean } {
   // Real, live-found bug (2026-08-23/24, confirmed live: every customer's
@@ -293,25 +262,6 @@ export function aggregateRows(
     groups.set(String(key), arr);
   }
 
-  // Real, live-found bug (2026-08-24, recurred all day, 4 different
-  // prompt-wording attempts didn't stop it): a top-level "filters" (or a
-  // join step's own) narrows baseRows/groups BEFORE any metric runs — a
-  // metric's own filters could only ever narrow FURTHER, never recover a
-  // row the top-level filter already excluded. Confirmed live over and
-  // over: status:"Overdue" at the top level + a metric wanting
-  // status:"Paid" always came back a structurally-guaranteed 0, no
-  // matter how the model phrased its query. Real, structural fix instead
-  // of a 5th prompt attempt: when a metric's OWN filters share a key
-  // with the top-level filters, that metric's own value WINS for that
-  // key (same real "metric overrides global on conflict" semantic
-  // startMultiMetricFetch, the relay's own non-join metrics path, has
-  // always had — this just brings the joined/grouped path in line with
-  // it) — computed against the FULL unfiltered rows for that group, not
-  // the already-narrowed baseRows subset, since that's exactly the rows
-  // the top-level filter would otherwise have hidden from it. A metric
-  // with no filters, or filters on a DIFFERENT key, is completely
-  // unaffected — still computed from the already-filtered group, exactly
-  // as before.
   const fullGroupsForOverride = args.filters
     ? (() => {
         const m = new Map<string, Record<string, any>[]>();
@@ -441,34 +391,10 @@ export async function runMetrics(
   return paginateGroups(groups, pageIndex, pageCount);
 }
 
-// METADATA BUILDER - Strips result to what LLM can see
-// Real, live-found bug (2026-08-23/24, interaction_log 3080): a real
-// join used the wrong leftKey/rightKey (a schema-notation misread, since
-// fixed separately) and silently matched zero rows — no error, since a
-// mismatched key just means the field never existed on any row. The
-// model got rowCount:0 and confidently reported "no records available"
-// for a tenant that very much has records. A genuinely empty PLAIN
-// filtered query (no join) is completely normal and not worth flagging —
-// this only fires when a join was actually involved, the one case where
-// a silent zero is a real, common symptom of a wrong join/field name
-// rather than genuinely empty data.
 function zeroRowsJoinNote(rowCount: number, args: any): { _note: string } | {} {
   return rowCount === 0 && args?.join ? { _note: "0 rows matched — for a join, this usually means a wrong leftKey/rightKey/field name, not genuinely empty data. Recheck the query against the real schema (search_schema again if unsure) before reporting no records." } : {};
 }
 
-// Real, explicit product ask (2026-08-24): "in return to llm also send
-// executed query... so llm understand and correct if the executed query
-// is wrong" — the model only ever saw the RESULT of what it asked for
-// (rowCount/columns/aggregates), never the query itself as the server
-// actually ran it. Live-confirmed failure mode this closes: a real
-// multi-turn session (interaction_log 3097/3098) where the model's
-// query silently dropped a field ("phone") it had explicitly requested
-// on earlier turns in the SAME conversation — with no executed-query
-// echo, there was nothing in its own context to notice the drift
-// against. `query` is `args` exactly as received (entityKey, filters,
-// groupBy, metrics, join, fields, ...) — never re-derived or guessed,
-// so what the model sees here is always the real, ACTUAL query that ran,
-// not a description of it.
 export function buildExecuteQueryMetadata(result: any, args: any): any {
   const aggKey = (op: string, field?: string) => (field ? `${op}_${field}` : op);
 
@@ -570,17 +496,6 @@ IMPORTANT: Generate query using field/join keys from data_table.search_schema. N
         // keeps working unchanged.
         let joinedRows: Record<string, any>[] | undefined;
         let joinMeta: { matchedCount: number; leftCount: number; rightCount: number; truncated: boolean } | undefined;
-        // Real, live-found gap (2026-08-23/24, interaction_log 3082): a
-        // real "customer" base already has its OWN "phone" field — no
-        // join needed at all — but the model tried joining a separate
-        // "contact" table anyway, since a base-entity field with no join
-        // step of its own had no way to land in the aggregated output.
-        // args.fields (the base's own requested fields) now seeds
-        // carryFields from the start, same treatment a join step's own
-        // "fields" already gets — never trimmed away (unlike leftFields,
-        // this is purely additive), so a plain base field rides through
-        // into each group's own output row exactly like a joined one
-        // does.
         let carryFields: string[] = Array.isArray(args.fields) ? [...args.fields] : [];
         // Real, live-found bug (2026-08-23/24): the LAST merge step used
         // to always cap at JOIN_ROW_CAP (200, a DISPLAY limit for a
@@ -606,13 +521,6 @@ IMPORTANT: Generate query using field/join keys from data_table.search_schema. N
             if (!step.leftKey || !step.rightKey) throw new Error(`join[${i}] needs both "leftKey" and "rightKey"`);
             const rightRows = await systemConnector.list(step.entityKey, session.credential, { filters: step.filters, limit: JOIN_FETCH_CAP });
             const isLast = i === steps.length - 1;
-            // See performJoin's own "dedupRightPerKey" doc comment — same
-            // real bug, same fix, as relayReasoningEngine.ts's own join-
-            // chain handler: only a step whose fields actually feed
-            // groupBy/metrics keeps real one-to-many fan-out; a pure
-            // display-enrichment step (e.g. a phone-number lookup) is
-            // capped to its first match so it can never multiply rows an
-            // unrelated aggregation is counting/summing.
             const merged = performJoin(
               accumulated,
               rightRows,

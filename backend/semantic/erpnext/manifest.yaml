@@ -1,0 +1,29 @@
+# ERPNext's bindings in order. Each says how ERPNext stores one document of the model.
+version: "0.1"
+erp: erpnext
+objects:
+  - crm/customer
+  - selling/sales_order
+  - selling/sales_invoice
+  - stock/item
+reports: [ accounting, stock ]
+# Tools every role below has beside its own documents (a tool that is not loaded is simply never offered).
+common_tools:
+  - tools.search
+  - knowledge.search
+  - workflow.describe
+  - context.search
+  - document.get_pdf
+  - report.generate
+  - data_table.list
+  - data_table.search_schema
+  - database_engine.execute_query
+  - analytics.aggregate
+  - analytics.percentage
+  - analytics.calculate
+  - analytics.correlate
+  - analytics.monthly_trend
+  - chart.build
+  - agent.analytics
+  - agent.report
+  - agents.parallel

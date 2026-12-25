@@ -1,0 +1,14 @@
+# The business in our own names: the domains in order, each with its documents in order.
+# Four sample documents ship. Add your own: one file in objects/<domain>/ and one line here.
+version: "0.1"
+name: standalone
+description: The documents this agent works with, the same names for every ERP.
+domains:
+  - name: crm
+    objects: [ customer ]
+  - name: selling
+    objects: [ sales_order, sales_invoice ]
+  - name: stock
+    objects: [ item ]
+capabilities: [ analytics, utilities, meta, document ]
+processes: []

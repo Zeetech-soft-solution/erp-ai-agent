@@ -49,6 +49,6 @@ describe("analytics.monthly_trend", () => {
   });
 
   it("is granted to every role", () => {
-    expect(new StaticRolePolicyProvider().resolveAllowedTools(["Employee"])).toContain("analytics.monthly_trend");
+    expect(new StaticRolePolicyProvider().resolveAllowedTools(["Sales User"])).toContain("analytics.monthly_trend");
   });
 });

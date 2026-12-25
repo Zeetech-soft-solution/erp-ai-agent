@@ -143,23 +143,6 @@ router.get("/conversations/:id/messages", asyncHandler(async (req: AuthedRequest
 const FOCUS_LABEL_FIELDS = ["party", "customer", "supplier", "display_name", "employee", "name"];
 const FOCUS_AMOUNT_FIELDS = ["total", "grand_total", "amount", "total_claimed_amount", "outstanding_amount"];
 
-// Confirmed live 2026-08-12: crm.list_opportunities' own "party" field
-// holds the ORIGINATING LEAD'S id (a foreign-key reference — e.g.
-// "CRM-LEAD-2026-00262"), not a readable name the way "party" reads on
-// most other entities (a customer/supplier display name). Included in
-// the focus summary as if it were a label, it reads as "id — id" and
-// the model latched onto the SECOND id as a more-specific-looking
-// identifier, calling crm.get_lead on it instead of crm.get_opportunity
-// on the row's real id — a wrong-entity fetch, not a fabrication, but
-// just as misleading. A real human-readable label is never itself
-// shaped like another record's id, so reject any candidate that
-// matches this system's own doc-id pattern (PREFIX-PREFIX-YYYY-NNNNN)
-// and fall through to the next field instead. Deliberately simple: any
-// value shaped like PREFIX-PREFIX-...-more (2+ hyphen-separated all-
-// caps/digit segments, no spaces) — matches every real id in this
-// system (CRM-LEAD-2026-00262, SAL-QTN-2026-00014, PUR-ORD-2026-00376,
-// ...) while a genuine human-readable label (a company name, "IT -
-// SEMPL") never takes this exact shape.
 const LOOKS_LIKE_A_RECORD_ID = /^[A-Z][A-Z0-9]*(-[A-Z0-9]+){2,}$/;
 
 /**
@@ -454,10 +437,6 @@ router.get("/sent-emails", asyncHandler(async (req: AuthedRequest, res) => {
   res.json({ emails });
 }));
 
-// Real simulated inbox data (see erpdatabuild's simulate_email_activity.py
-// and core/businessEmailStore.ts) - kind=email backs the Email tab's Inbox
-// view, kind=ticket backs the Support tab, both scoped to the logged-in
-// user's own real credentialed inbox (assigned_user_email = req.session.sub).
 router.get("/inbox", asyncHandler(async (req: AuthedRequest, res) => {
   const kind = req.query.kind === "ticket" ? "ticket" : "email";
   const items = await businessEmailStore.list(req.session!.sub, kind);
@@ -474,13 +453,6 @@ router.get("/credentialed-users", asyncHandler(async (req: AuthedRequest, res) =
   res.json({ users });
 }));
 
-// "Email Send (test)" - a tester impersonates a real Customer (the "from")
-// sending to a real credentialed employee (the "to"). Deliberately NOT the
-// email.send tool (that always sends OUTBOUND as whoever is actually
-// logged in) - this inserts a synthetic INBOUND thread straight into the
-// recipient's real inbox, same shape as erpdatabuild's own simulated
-// threads, so it shows up for them exactly like a real incoming email
-// would (see businessEmailStore.insertTestSend).
 router.post("/test-send", asyncHandler(async (req: AuthedRequest, res) => {
   const { toEmail, fromEmail, fromName, subject, body } = req.body || {};
   if (!toEmail || !fromEmail || !subject || !body) {

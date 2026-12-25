@@ -14,11 +14,8 @@ backfill later.
 A second, parallel table, `rule_evaluations` (see
 `core/businessRuleEngine.ts` / `core/ruleOutcomeLogger.ts`), logs every
 business-rule check — which rule fired, whether it blocked or just
-warned, on what arguments. This tier ships real rule coverage for the CRM
-module (`config/modules/crm/rules.ts` — required contact info, duplicate-
-lead/opportunity warnings, manager-gated lead conversion) as the worked
-example; extending that coverage to other modules follows the same
-pattern. Same safe-no-op-without-`DATABASE_URL` behavior, same
+warned, on what arguments. No rules ship; the ones you write on your
+documents (`backend/semantic/README.md`) are logged from the first check. Same safe-no-op-without-`DATABASE_URL` behavior, same
 "never delete casually" status as `interaction_log`.
 
 **Action now**: nothing code-wise. Just don't skip setting `DATABASE_URL`

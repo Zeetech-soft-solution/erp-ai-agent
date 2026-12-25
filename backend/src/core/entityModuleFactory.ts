@@ -1,6 +1,6 @@
 import { MCPModule, ToolDefinition, EntityConfig } from "./types";
 import { systemConnector } from "../config/system.config";
-import { WRITE_OPERATIONS } from "../systemPrompt/core/writeOperations";
+import { WRITE_OPERATIONS } from "../systemPrompt/blocks";
 
 /**
  * Generates list/get/create/update tools for any canonical entity,
@@ -161,9 +161,8 @@ export function buildEntityModule(config: EntityConfig): MCPModule {
         type: "array",
         description:
           description ||
-          `Line items, at least one required: ${itemFields.join(", ")}. Set "rate" explicitly (look it up via ` +
-            `item_price.list, never 0).` +
-            (itemFields.includes("warehouse") ? ` "warehouse" must be a real warehouse.list id, never a guessed name.` : ""),
+          `Line items, at least one required: ${itemFields.join(", ")}. Every value must be a real one the user gave or a tool returned.` +
+            (itemFields.includes("warehouse") ? ` "warehouse" is the ERP's own warehouse name, never a guessed one.` : ""),
         items: { type: "object", properties: Object.fromEntries(itemFields.map((f) => [f, {}])) },
       };
     }

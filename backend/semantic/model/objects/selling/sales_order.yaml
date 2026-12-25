@@ -1,0 +1,23 @@
+name: sales_order
+domain: selling
+ai_context:
+  synonyms: [ so, sales_orders ]
+fields:
+  - id
+  - customer: { links_to: customer }
+  - status: { values: [ Draft, On Hold, To Pay, To Deliver and Bill, To Bill, To Deliver, Completed, Cancelled, Closed ] }
+  - total
+  - date
+  - delivery_date
+  - per_delivered
+  - per_billed
+lines:
+  field: items
+  fields: [ item_code, qty, uom, rate, warehouse, delivery_date ]
+actions:
+  operations: [ list, get, create, update, submit ]
+  create: [ customer ]
+next:
+  by_status:
+    Draft: { render: cards, next_steps: [ Submit ] }
+rules: []

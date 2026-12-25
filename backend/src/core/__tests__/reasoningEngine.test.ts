@@ -1,5 +1,5 @@
+import { ENTITY_CONFIGS } from "../../config/entities.config";
 import {
-  appendChainNextSteps,
   appendAutoflowNextSteps,
   collapseToFirstLineForTabularRender,
   correctStatedCount,
@@ -67,141 +67,45 @@ describe("buildAggregateChartSpec", () => {
   });
 });
 
-describe("appendChainNextSteps", () => {
-  const allowed = new Set(["sales_order.create"]);
-
-  it("adds a 'Convert to Sales Order' suggestion for each eligible quotation row", () => {
-    const rows = [
-      { id: "QTN-001", status: "Open" },
-      { id: "QTN-002", status: "Replied" },
-      { id: "QTN-003", status: "Ordered" }, // not eligible
-    ];
-    const steps = appendChainNextSteps("quotation", rows, allowed);
-    expect(steps).toEqual(["Convert QTN-001 to Sales Order", "Convert QTN-002 to Sales Order"]);
-  });
-
-  it("adds nothing when the acting user's role can't call the chain's create tool", () => {
-    const rows = [{ id: "QTN-001", status: "Open" }];
-    const steps = appendChainNextSteps("quotation", rows, new Set(["quotation.list"]));
-    expect(steps).toEqual([]);
-  });
-
-  it("adds nothing for an entity with no defined chain", () => {
-    const rows = [{ id: "SO-001", status: "Open" }];
-    expect(appendChainNextSteps("sales_order", rows, allowed)).toEqual([]);
-  });
-
-  it("adds nothing for an undefined entityKey (e.g. a non-list tool result)", () => {
-    expect(appendChainNextSteps(undefined, [{ id: "X", status: "Open" }], allowed)).toEqual([]);
-  });
-
-  it("skips a row with no id rather than emitting a broken label", () => {
-    const rows = [{ status: "Open" }];
-    expect(appendChainNextSteps("quotation", rows, allowed)).toEqual([]);
-  });
-
-  it("preserves and de-duplicates against an existing next_steps list", () => {
-    const rows = [{ id: "QTN-001", status: "Open" }];
-    const existing = ["Mark as won", "Convert QTN-001 to Sales Order"];
-    const steps = appendChainNextSteps("quotation", rows, allowed, existing);
-    expect(steps).toEqual(["Mark as won", "Convert QTN-001 to Sales Order"]);
-  });
-
-  // Confirmed live 2026-08-10: opening a single already-converted
-  // quotation (status "Ordered") still offered a "Convert to Sales
-  // Order" button — the model added it on its own judgment via
-  // DISPLAY_INTENT.next_steps, and this function previously only ever
-  // ADDED eligible labels, never stripped an ineligible one that was
-  // already present. Locks in the fix: an ineligible row's exact label
-  // gets removed from `existing` even if the model supplied it.
-  it("strips a model-supplied next_step for a row that is NOT actually eligible", () => {
-    const rows = [{ id: "QTN-003", status: "Ordered" }];
-    const existing = ["Convert QTN-003 to Sales Order"];
-    const steps = appendChainNextSteps("quotation", rows, allowed, existing);
-    expect(steps).toEqual([]);
-  });
-
-  it("strips only the ineligible row's label, leaving unrelated next_steps and eligible labels intact", () => {
-    const rows = [
-      { id: "QTN-001", status: "Open" },
-      { id: "QTN-003", status: "Ordered" },
-    ];
-    const existing = ["Mark as won", "Convert QTN-003 to Sales Order"];
-    const steps = appendChainNextSteps("quotation", rows, allowed, existing);
-    expect(steps).toEqual(["Mark as won", "Convert QTN-001 to Sales Order"]);
-  });
-
-  // Added 2026-08-12, verified against ERPNext's own real DocField
-  // "status" Select options (never guessed) — see CHAIN_NEXT_STEPS' own
-  // doc comment for the full status-value reasoning.
-  it("adds a 'Create a Quotation' suggestion for each eligible open/replied opportunity", () => {
-    const rows = [
-      { id: "OPP-001", status: "Open" },
-      { id: "OPP-002", status: "Replied" },
-      { id: "OPP-003", status: "Converted" }, // not eligible
-    ];
-    const steps = appendChainNextSteps("opportunity", rows, new Set(["quotation.create"]));
-    expect(steps).toEqual(["Create a Quotation from OPP-001", "Create a Quotation from OPP-002"]);
-  });
-
-  // material_request -> rfq deliberately has NO entry in CHAIN_NEXT_STEPS
-  // (see its own doc comment): rfq.create doesn't exist as a real tool in
-  // this deployment at all (request_for_quotation's entity config is
-  // list/get only, no createFields). Locks in that this stays a no-op
-  // rather than silently promising a button that could never work.
-  it("adds nothing for material_request — rfq.create doesn't exist as a real tool yet", () => {
-    const rows = [{ id: "MR-001", status: "Pending" }];
-    expect(appendChainNextSteps("material_request", rows, new Set(["rfq.create"]))).toEqual([]);
-  });
-});
-
-// 2026-08-23, explicit user request: config-driven next-steps
-// (EntityConfig.autoflow), tested against the REAL purchase_order
-// config (config/modules/buying/entity/purchase_order.ts) since this
-// function reads ENTITY_CONFIGS directly, not a mockable module-level
-// constant the way CHAIN_NEXT_STEPS is.
+// The next steps come from the model (`next.by_status` of a document).
 describe("appendAutoflowNextSteps", () => {
   it("upgrades a literal 'Submit' label to a real structured NextStep with a query, only when the submit tool is actually allowed", () => {
-    const rows = [{ id: "PUR-ORD-2026-00001", status: "Draft" }];
-    const steps = appendAutoflowNextSteps("purchase_order", rows, new Set(["purchase_order.submit"]));
-    expect(steps).toEqual([{ label: "Submit", action: "submit", query: { tool: "purchase_order.submit", args: { id: "PUR-ORD-2026-00001" } } }]);
+    const rows = [{ id: "SAL-ORD-2026-00001", status: "Draft" }];
+    const steps = appendAutoflowNextSteps("sales_order", rows, new Set(["sales_order.submit"]));
+    expect(steps).toEqual([{ label: "Submit", action: "submit", query: { tool: "sales_order.submit", args: { id: "SAL-ORD-2026-00001" } } }]);
   });
 
-  it("drops the Submit step entirely — never a dead button — when this role isn't actually granted purchase_order.submit", () => {
-    const rows = [{ id: "PUR-ORD-2026-00001", status: "Draft" }];
-    expect(appendAutoflowNextSteps("purchase_order", rows, new Set(["purchase_order.list"]))).toEqual([]);
+  it("drops the Submit step entirely — never a dead button — when this role isn't actually granted sales_order.submit", () => {
+    const rows = [{ id: "SAL-ORD-2026-00001", status: "Draft" }];
+    expect(appendAutoflowNextSteps("sales_order", rows, new Set(["sales_order.list"]))).toEqual([]);
   });
 
-  it("keeps a navigational label ('View Receipt'/'View Invoice') as a plain string — no fixed id to attach, needs a real lookup on click", () => {
-    const rows = [{ id: "PUR-ORD-2026-00001", status: "To Receive and Bill" }];
-    const steps = appendAutoflowNextSteps("purchase_order", rows, new Set());
-    expect(steps).toEqual(["View Receipt", "View Invoice"]);
+  it("keeps any other label as a plain string, sent back as the person's next question", () => {
+    const order = ENTITY_CONFIGS.find((c) => c.entityKey === "sales_order")!;
+    order.autoflow!.display["To Bill"] = { render: "cards", next_steps: ["View invoice"] };
+    expect(appendAutoflowNextSteps("sales_order", [{ id: "SAL-ORD-2026-00001", status: "To Bill" }], new Set())).toEqual(["View invoice"]);
+    delete order.autoflow!.display["To Bill"];
   });
 
   it("is a no-op for a status this entity's autoflow config doesn't cover", () => {
-    const rows = [{ id: "PUR-ORD-2026-00001", status: "Cancelled" }];
-    expect(appendAutoflowNextSteps("purchase_order", rows, new Set(["purchase_order.submit"]))).toEqual([]);
+    const rows = [{ id: "SAL-ORD-2026-00001", status: "Cancelled" }];
+    expect(appendAutoflowNextSteps("sales_order", rows, new Set(["sales_order.submit"]))).toEqual([]);
   });
 
-  it("is a no-op for a multi-row list (never spams next-steps across a list, same reasoning as appendChainNextSteps)", () => {
+  it("is a no-op for a multi-row list (never spams next-steps across a list)", () => {
     const rows = [
-      { id: "PUR-ORD-2026-00001", status: "Draft" },
-      { id: "PUR-ORD-2026-00002", status: "Draft" },
+      { id: "SAL-ORD-2026-00001", status: "Draft" },
+      { id: "SAL-ORD-2026-00002", status: "Draft" },
     ];
-    expect(appendAutoflowNextSteps("purchase_order", rows, new Set(["purchase_order.submit"]))).toEqual([]);
+    expect(appendAutoflowNextSteps("sales_order", rows, new Set(["sales_order.submit"]))).toEqual([]);
   });
 
-  it("is a no-op for an entity with no autoflow config at all", () => {
-    const rows = [{ id: "SAL-QTN-2026-00001", status: "Open" }];
-    expect(appendAutoflowNextSteps("quotation", rows, new Set())).toEqual([]);
+  it("is a no-op for an document with no next steps at all", () => {
+    const rows = [{ id: "CUST-2026-00001", status: "Open" }];
+    expect(appendAutoflowNextSteps("customer", rows, new Set())).toEqual([]);
   });
 });
 
-// 2026-08-23: the legacy crm.* tools (crm.list_opportunities,
-// crm.get_lead, ...) that used to need a special-case exception map here
-// were deleted from modules/crm/index.ts — every entity now goes through
-// the generic <entityKey>.<action> shape only, so a plain split(".")[0]
-// is always correct.
 describe("resolveEntityKey", () => {
   it("resolves a generic tool name by its prefix", () => {
     expect(resolveEntityKey("quotation.get")).toBe("quotation");
@@ -358,25 +262,6 @@ describe("stripFabricatedDocumentLinks", () => {
   });
 });
 
-// Confirmed live 2026-08-17, same failure class as stripFabricatedDocumentLinks
-// above, hit by the real deployed backend: "give me all quotations" answered
-// with "Here are all the quotations: [Download Quotations](https://your-link-
-// here/api/agent/report-pdf?...)" despite the SYSTEM_PROMPT rule — a fabricated
-// domain wrapped around an otherwise-correct relative path. Same deterministic
-// backstop, same reasoning, applied to report.generate's identically-shaped
-// result.
-// Confirmed live 2026-08-17: "export the full general ledger report for
-// this year" crashed the whole turn — "Request too large for gpt-4o-mini
-// ... Requested 373143" tokens against a 200000 TPM limit — because
-// accounting.report.general_ledger (an existing, pre-this-session tool)
-// has no row cap and its full raw result was being pushed straight into
-// the LLM's own context unconditionally. See capToolResultForContext's
-// own doc comment in reasoningEngine.ts for the full root-cause story.
-// Real, explicit product ask (2026-08-21): "u never show any record to
-// llm" — the same rule relayReasoningEngine.ts's own shared final-push
-// point enforces, closing the asymmetry for this LOCAL engine's own
-// single-loop dispatch (see stripGroupsForContext's own doc comment in
-// reasoningEngine.ts).
 describe("stripGroupsForContext", () => {
   // Real, explicit product ask (2026-08-26): "when analytic aggregate
   // called it must not strip" / "analytics tools result must pass" — a
@@ -409,11 +294,6 @@ describe("stripGroupsForContext", () => {
     expect(stripGroupsForContext(result)).toBe(result);
   });
 
-  // 2026-08-23: real bug found live — this test used to assert the bare
-  // array was left UNTOUCHED, which meant real row data (every field,
-  // every record) reached the model's own context for every plain list
-  // call, unlike the relay's own equivalent {count,hasMore} collapse.
-  // Now strips the same way, mirroring the relay's real fix.
   it("collapses a real *.list array to {count, hasMore} — same 'never show a record to the LLM' rule as groupBy/join above", () => {
     const rows = [{ id: "QTN-1" }, { id: "QTN-2" }];
     expect(stripGroupsForContext(rows)).toEqual({ count: 2, hasMore: false, query: { tool: undefined } });
@@ -1103,22 +983,22 @@ describe("recordGetFocus", () => {
     expect(spy).toHaveBeenCalledWith("sess-1", "last_get_quotation", JSON.stringify({ id: "SAL-QTN-01", party: "Acme Corp" }));
   });
 
-  it("also records a *.list() call that resolved to exactly one row (the attendance.list case)", () => {
+  it("also records a *.list() call that resolved to exactly one row (the sales_order.list case)", () => {
     const spy = jest.spyOn(sessionCacheProvider, "setFocus").mockImplementation(() => {});
     recordGetFocus("sess-1", new Map([
-      ["attendance.list", [[{ id: "HR-ATT-01", employee: "HR-EMP-00037", status: "Absent" }]]],
+      ["sales_order.list", [[{ id: "SO-01", customer: "CUST-00037", status: "Draft" }]]],
     ]));
     expect(spy).toHaveBeenCalledWith(
       "sess-1",
-      "last_get_attendance",
-      JSON.stringify({ id: "HR-ATT-01", employee: "HR-EMP-00037", status: "Absent" })
+      "last_get_sales_order",
+      JSON.stringify({ id: "SO-01", customer: "CUST-00037", status: "Draft" })
     );
   });
 
   it("ignores a *.list() call with zero or multiple rows — no single record to attribute focus to", () => {
     const spy = jest.spyOn(sessionCacheProvider, "setFocus").mockImplementation(() => {});
     recordGetFocus("sess-1", new Map([
-      ["attendance.list", [[]]],
+      ["sales_order.list", [[]]],
       ["quotation.list", [[{ id: "A" }, { id: "B" }]]],
     ]));
     expect(spy).not.toHaveBeenCalled();
@@ -1127,48 +1007,32 @@ describe("recordGetFocus", () => {
   it("propagates a single record's own real link field to the entity it points at (the actual fix)", () => {
     const spy = jest.spyOn(sessionCacheProvider, "setFocus").mockImplementation(() => {});
     recordGetFocus("sess-1", new Map([
-      ["attendance.list", [[{ id: "HR-ATT-01", employee: "HR-EMP-00037", status: "Absent" }]]],
+      ["sales_order.list", [[{ id: "SO-01", customer: "CUST-00037", status: "Draft" }]]],
     ]));
-    // The attendance record itself, AND a fresh employee stub via its
-    // "employee" link field (attendance's real config.linkFields) — this
-    // is what makes a later "his contact number" resolve to HR-EMP-00037
-    // instead of whatever *.get() call happened to run last, turns ago.
-    expect(spy).toHaveBeenCalledWith("sess-1", "last_get_employee", JSON.stringify({ id: "HR-EMP-00037" }));
+    expect(spy).toHaveBeenCalledWith("sess-1", "last_get_customer", JSON.stringify({ id: "CUST-00037" }));
   });
 
   it("a later single-record turn's link-field propagation overwrites an earlier turn's stale focus for the same entity", () => {
     const spy = jest.spyOn(sessionCacheProvider, "setFocus").mockImplementation(() => {});
-    // Turn 1: a batch of employee.get() calls, as "who is absent
-    // yesterday" issues one per row — last one processed is Mahesh.
     recordGetFocus("sess-1", new Map([
-      ["employee.get", [{ id: "HR-EMP-00080" }, { id: "HR-EMP-00076" }, { id: "HR-EMP-00037" }, { id: "HR-EMP-00027" }]],
+      ["customer.get", [{ id: "CUST-00080" }, { id: "CUST-00076" }, { id: "CUST-00037" }, { id: "CUST-00027" }]],
     ]));
-    expect(spy).toHaveBeenLastCalledWith("sess-1", "last_get_employee", JSON.stringify({ id: "HR-EMP-00027" }));
+    expect(spy).toHaveBeenLastCalledWith("sess-1", "last_get_customer", JSON.stringify({ id: "CUST-00027" }));
     spy.mockClear();
-    // Turn 2: "Vikram was absent yesterday?" — a single-row attendance
-    // lookup for the RIGHT employee should overwrite that stale value.
     recordGetFocus("sess-1", new Map([
-      ["attendance.list", [[{ id: "HR-ATT-01", employee: "HR-EMP-00037", status: "Absent" }]]],
+      ["sales_order.list", [[{ id: "SO-01", customer: "CUST-00037", status: "Draft" }]]],
     ]));
-    expect(spy).toHaveBeenCalledWith("sess-1", "last_get_employee", JSON.stringify({ id: "HR-EMP-00037" }));
+    expect(spy).toHaveBeenCalledWith("sess-1", "last_get_customer", JSON.stringify({ id: "CUST-00037" }));
   });
 
   it("does nothing for a tool whose entity has no linkFields declared", () => {
     const spy = jest.spyOn(sessionCacheProvider, "setFocus").mockImplementation(() => {});
     recordGetFocus("sess-1", new Map([["customer.get", [{ id: "Acme Corp" }]]]));
-    // Only the customer's own focus is set — no second call for anything else.
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith("sess-1", "last_get_customer", JSON.stringify({ id: "Acme Corp" }));
   });
 });
 
-// Confirmed live 2026-08-12: "top two employees with highest salary, with
-// salary details" called salary_structure_assignment.list (sorted by
-// ctc — the real ranking) then employee.get on each top id purely to
-// attach a readable name. sourceToolName picked the LAST tool called
-// (employee.get) since the model's own DISPLAY_INTENT.source was
-// missing, so the rendered table showed names/departments/phone numbers
-// with NO salary figures at all — the exact thing the user asked for.
 describe("mergeLinkedEnrichment", () => {
   it("does nothing when sourceEntityKey is undefined", () => {
     expect(mergeLinkedEnrichment([{ id: "A" }], undefined, new Map())).toEqual([{ id: "A" }]);
@@ -1181,107 +1045,84 @@ describe("mergeLinkedEnrichment", () => {
   });
 
   it("reverse direction (the actual bug): the chosen source is the enrichment entity, and the REAL data is an earlier list whose own linkField points back at it", () => {
-    // Source ended up as "employee" (the last tool called) — two merged
-    // employee.get results, no salary data of their own.
-    const employeeRows = [
-      { id: "HR-EMP-00035", display_name: "Anil Sharma", department: "Accounts and Finance - SEMPL", status: "Active" },
-      { id: "HR-EMP-00046", display_name: "Rahul Kapoor", department: "Sales and Marketing - SEMPL", status: "Active" },
+    const customerRows = [
+      { id: "CUST-00035", display_name: "First Customer", group: "Retail", status: "Enabled" },
+      { id: "CUST-00046", display_name: "Second Customer", group: "Wholesale", status: "Enabled" },
     ];
     const resultsByTool = new Map<string, any[]>([
       [
-        "salary_structure_assignment.list",
+        "sales_invoice.list",
         [[
-          { id: "HR-SSA-001", employee: "HR-EMP-00035", ctc: 4200000, base: 350000 },
-          { id: "HR-SSA-002", employee: "HR-EMP-00046", ctc: 3900000, base: 325000 },
+          { id: "SINV-001", customer: "CUST-00035", total: 4200000, outstanding_amount: 350000 },
+          { id: "SINV-002", customer: "CUST-00046", total: 3900000, outstanding_amount: 325000 },
         ]],
       ],
-      ["employee.get", [employeeRows[0], employeeRows[1]]],
+      ["customer.get", [customerRows[0], customerRows[1]]],
     ]);
-    const merged = mergeLinkedEnrichment(employeeRows, "employee", resultsByTool);
+    const merged = mergeLinkedEnrichment(customerRows, "customer", resultsByTool);
     expect(merged).toEqual([
-      { id: "HR-EMP-00035", display_name: "Anil Sharma", department: "Accounts and Finance - SEMPL", status: "Active", ctc: 4200000, base: 350000 },
-      { id: "HR-EMP-00046", display_name: "Rahul Kapoor", department: "Sales and Marketing - SEMPL", status: "Active", ctc: 3900000, base: 325000 },
+      { id: "CUST-00035", display_name: "First Customer", group: "Retail", status: "Enabled", total: 4200000, outstanding_amount: 350000 },
+      { id: "CUST-00046", display_name: "Second Customer", group: "Wholesale", status: "Enabled", total: 3900000, outstanding_amount: 325000 },
     ]);
   });
 
   it("forward direction: the source's own linkField points OUT at a *.get() enrichment call", () => {
-    // attendance's real config declares linkFields: { employee: "employee" }.
-    const attendanceRow = { id: "HR-ATT-01", employee: "HR-EMP-00037", status: "Absent" };
+    const sales_orderRow = { id: "SO-01", customer: "CUST-00037", status: "Draft" };
     const resultsByTool = new Map<string, any[]>([
-      ["attendance.get", [attendanceRow]],
-      ["employee.get", [{ id: "HR-EMP-00037", display_name: "Vikram Joshi", department: "Sales and Marketing - SEMPL" }]],
+      ["sales_order.get", [sales_orderRow]],
+      ["customer.get", [{ id: "CUST-00037", display_name: "Third Customer", group: "Wholesale" }]],
     ]);
-    const merged = mergeLinkedEnrichment(attendanceRow, "attendance", resultsByTool);
+    const merged = mergeLinkedEnrichment(sales_orderRow, "sales_order", resultsByTool);
     expect(merged).toEqual({
-      id: "HR-ATT-01", employee: "HR-EMP-00037", status: "Absent",
-      display_name: "Vikram Joshi", department: "Sales and Marketing - SEMPL",
+      id: "SO-01", customer: "CUST-00037", status: "Draft",
+      display_name: "Third Customer", group: "Wholesale",
     });
   });
 
   it("never overwrites a field the source row already has, even if the enrichment shares the field name", () => {
-    // Both "employee" and "salary_structure_assignment" happen to use
-    // "id" as their own primary key field name — the assignment's own id
-    // must never clobber the employee's real id.
-    const employeeRow = { id: "HR-EMP-00035", status: "Active" };
+    const customerRow = { id: "CUST-00035", status: "Enabled" };
     const resultsByTool = new Map<string, any[]>([
-      ["salary_structure_assignment.list", [[{ id: "HR-SSA-001", employee: "HR-EMP-00035", ctc: 4200000 }]]],
-      ["employee.get", [employeeRow]],
+      ["sales_invoice.list", [[{ id: "SINV-001", customer: "CUST-00035", total: 4200000 }]]],
+      ["customer.get", [customerRow]],
     ]);
-    const merged = mergeLinkedEnrichment(employeeRow, "employee", resultsByTool);
-    expect(merged).toEqual({ id: "HR-EMP-00035", status: "Active", ctc: 4200000 });
+    const merged = mergeLinkedEnrichment(customerRow, "customer", resultsByTool);
+    expect(merged).toEqual({ id: "CUST-00035", status: "Enabled", total: 4200000 });
   });
 
   it("ignores an enrichment row that doesn't match any source row's linked id", () => {
-    const employeeRow = { id: "HR-EMP-00035", status: "Active" };
+    const customerRow = { id: "CUST-00035", status: "Enabled" };
     const resultsByTool = new Map<string, any[]>([
-      ["salary_structure_assignment.list", [[{ id: "HR-SSA-999", employee: "HR-EMP-99999", ctc: 4200000 }]]],
-      ["employee.get", [employeeRow]],
+      ["sales_invoice.list", [[{ id: "SINV-999", customer: "CUST-99999", total: 4200000 }]]],
+      ["customer.get", [customerRow]],
     ]);
-    expect(mergeLinkedEnrichment(employeeRow, "employee", resultsByTool)).toEqual(employeeRow);
+    expect(mergeLinkedEnrichment(customerRow, "customer", resultsByTool)).toEqual(customerRow);
   });
 
-  // Confirmed live 2026-08-12, the very next test of this fix: "top two
-  // highest salary" called salary_structure_assignment.list TWICE in one
-  // turn — an unsorted exploratory "limit 100" first, then the real
-  // "sortBy ctc desc, limit 2" — and employee.list last (in default id
-  // order, NOT ctc order) as the chosen source. Two bugs in one: (1) an
-  // employee's OLDER/unsorted-call figures could silently win over their
-  // real current ones, and (2) even with correct figures, the final rows
-  // stayed in employee.list's arbitrary id order, silently undoing the
-  // ranking the user actually asked for ("highest salary" listed lower
-  // ctc first).
   it("uses only the LAST repeated call to the same tool, and adopts its row order — never an earlier exploratory call's", () => {
-    // employee.list's own default order put the LOWER earner first —
-    // exactly the real live symptom (Anjali, ctc 446472, listed ahead of
-    // Preeti, ctc 1190040).
-    const employeeRows = [
-      { id: "HR-EMP-00002", display_name: "Anjali Reddy" },
-      { id: "HR-EMP-00001", display_name: "Preeti Malhotra" },
+    const customerRows = [
+      { id: "CUST-00002", display_name: "Second Customer" },
+      { id: "CUST-00001", display_name: "First Customer" },
     ];
     const resultsByTool = new Map<string, any[]>([
       [
-        "salary_structure_assignment.list",
+        "sales_invoice.list",
         [
-          // Call 1: unsorted "limit 100" exploratory dump — deliberately
-          // carries a STALE ctc for HR-EMP-00001 that must NOT win.
           [
-            { id: "HR-SSA-OLD-1", employee: "HR-EMP-00001", ctc: 100 },
-            { id: "HR-SSA-002", employee: "HR-EMP-00002", ctc: 446472 },
+            { id: "SINV-OLD-1", customer: "CUST-00001", total: 100 },
+            { id: "SINV-002", customer: "CUST-00002", total: 446472 },
           ],
-          // Call 2: the real "sortBy ctc desc, limit 2" — Preeti (00001)
-          // genuinely highest, correctly listed first.
           [
-            { id: "HR-SSA-001", employee: "HR-EMP-00001", ctc: 1190040 },
-            { id: "HR-SSA-002", employee: "HR-EMP-00002", ctc: 446472 },
+            { id: "SINV-001", customer: "CUST-00001", total: 1190040 },
+            { id: "SINV-002", customer: "CUST-00002", total: 446472 },
           ],
         ],
       ],
-      ["employee.list", [employeeRows]],
+      ["customer.list", [customerRows]],
     ]);
-    const merged = mergeLinkedEnrichment(employeeRows, "employee", resultsByTool);
+    const merged = mergeLinkedEnrichment(customerRows, "customer", resultsByTool);
     expect(merged).toEqual([
-      { id: "HR-EMP-00001", display_name: "Preeti Malhotra", ctc: 1190040 },
-      { id: "HR-EMP-00002", display_name: "Anjali Reddy", ctc: 446472 },
+      { id: "CUST-00001", display_name: "First Customer", total: 1190040 },
+      { id: "CUST-00002", display_name: "Second Customer", total: 446472 },
     ]);
   });
 });

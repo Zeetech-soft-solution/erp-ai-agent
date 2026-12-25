@@ -1,0 +1,3 @@
+name: stock
+prompt: ""        # what the model reads when it loads this domain's tools: yours to write
+keywords: [ item, items, stock ]

@@ -3,6 +3,9 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY tsconfig.json ./
+COPY semantic ./semantic
+COPY agent ./agent
+COPY tools ./tools
 COPY src ./src
 RUN npm run build
 

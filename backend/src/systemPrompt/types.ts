@@ -1,8 +1,3 @@
-/**
- * Free tier is single-tenant, self-hosted — no tenant registry. The
- * assistant still represents "a real company" in its identity prompt, so
- * we carry a tiny local shape instead of the platform's Tenant row.
- */
 export interface AppIdentity {
   name: string;
 }

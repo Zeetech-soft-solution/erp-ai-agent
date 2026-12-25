@@ -14,7 +14,7 @@ jest.mock("../../../config/system.config", () => ({
 jest.mock("../../../core/workflowActionStore", () => ({ workflowActionStore: { push: jest.fn() } }));
 
 const credential = { mode: "session", sid: "s" };
-const session = { sub: "support.rep@sunriseelectronics.example.in", credential } as unknown as Session;
+const session = { sub: "testuser@example.com", credential } as unknown as Session;
 
 function tool(name: string) {
   const t = ticketsModule.tools.find((t) => t.name === name);

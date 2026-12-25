@@ -1,0 +1,5 @@
+# The tool groups, in menu order: each a few related documents. An agent's scope is written in these groups.
+groups:
+  customers: [ customer ]
+  selling: [ sales_order, sales_invoice ]
+  items: [ item ]

@@ -6,7 +6,7 @@ import { Session } from "../../../core/types";
 jest.mock("../../../core/businessEmailStore", () => ({ businessEmailStore: { list: jest.fn() } }));
 jest.mock("../../../providers/mail/stubMailboxConnector", () => ({ mailboxConnector: { send: jest.fn() } }));
 
-const session = { sub: "rahul.menon66@sunriseelectronics.example.in" } as unknown as Session;
+const session = { sub: "testuser@example.com" } as unknown as Session;
 
 function tool(name: string) {
   const t = emailModule.tools.find((t) => t.name === name);

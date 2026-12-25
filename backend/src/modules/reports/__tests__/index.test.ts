@@ -33,27 +33,27 @@ describe("reportsModule", () => {
 
   it("named_report: returns a /report-pdf URL encoding source/reportKey/filters, never touches systemConnector", async () => {
     const result: any = await tool().handler(
-      { source: "named_report", reportKey: "profit_and_loss", filters: { from_date: "2026-01-01", to_date: "2026-03-31" } },
+      { source: "named_report", reportKey: "sales_register", filters: { from_date: "2026-01-01", to_date: "2026-03-31" } },
       {} as any
     );
     expect(result.report.url).toBe(
-      "/api/agent/report-pdf?source=named_report&reportKey=profit_and_loss&filters=%7B%22from_date%22%3A%222026-01-01%22%2C%22to_date%22%3A%222026-03-31%22%7D"
+      "/api/agent/report-pdf?source=named_report&reportKey=sales_register&filters=%7B%22from_date%22%3A%222026-01-01%22%2C%22to_date%22%3A%222026-03-31%22%7D"
     );
-    expect(result.report.name).toBe("profit_and_loss");
+    expect(result.report.name).toBe("sales_register");
     expect(systemConnector.runReport).not.toHaveBeenCalled();
     expect(systemConnector.list).not.toHaveBeenCalled();
   });
 
   it("entity_query: returns a /report-pdf URL encoding source/entityKey/filters, never touches systemConnector", async () => {
-    const result: any = await tool().handler({ source: "entity_query", entityKey: "quotation", filters: { status: "Open" } }, {} as any);
-    expect(result.report.url).toBe("/api/agent/report-pdf?source=entity_query&entityKey=quotation&filters=%7B%22status%22%3A%22Open%22%7D");
+    const result: any = await tool().handler({ source: "entity_query", entityKey: "sales_order", filters: { status: "Draft" } }, {} as any);
+    expect(result.report.url).toBe("/api/agent/report-pdf?source=entity_query&entityKey=sales_order&filters=%7B%22status%22%3A%22Draft%22%7D");
     expect(systemConnector.list).not.toHaveBeenCalled();
     expect(systemConnector.runReport).not.toHaveBeenCalled();
   });
 
   it("entity_query with no filters: URL omits the filters param entirely", async () => {
-    const result: any = await tool().handler({ source: "entity_query", entityKey: "quotation" }, {} as any);
-    expect(result.report.url).toBe("/api/agent/report-pdf?source=entity_query&entityKey=quotation");
+    const result: any = await tool().handler({ source: "entity_query", entityKey: "sales_order" }, {} as any);
+    expect(result.report.url).toBe("/api/agent/report-pdf?source=entity_query&entityKey=sales_order");
   });
 
   it("rejects an unknown reportKey with a real error, no URL, no connector call", async () => {
@@ -78,9 +78,9 @@ describe("reportsModule", () => {
   });
 
   it("never returns rows/data of any kind — only {report:{name,url}} or {error}", async () => {
-    const result: any = await tool().handler({ source: "entity_query", entityKey: "quotation" }, {} as any);
+    const result: any = await tool().handler({ source: "entity_query", entityKey: "sales_order" }, {} as any);
     expect(Object.keys(result)).toEqual(["report"]);
-    expect(result.report.name).toBe("quotation");
+    expect(result.report.name).toBe("sales_order");
     expect(Object.keys(result.report).sort()).toEqual(["name", "url"]);
   });
 });

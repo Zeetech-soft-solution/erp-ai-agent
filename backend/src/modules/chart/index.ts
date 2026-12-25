@@ -1,7 +1,6 @@
 import { MCPModule } from "../../core/types";
 import { buildChartSpec } from "../../core/chartSpecBuilder";
-import { ANALYTICS_RULES } from "../../systemPrompt/core/analytics";
-import { ANALYTICS_MODULE } from "../../systemPrompt/modules";
+import { ANALYTICS_RULES } from "../../systemPrompt/blocks";
 
 /**
  * Charting elevated to an explicit, composable tool (2026-08-14 session's
@@ -41,7 +40,7 @@ params: type, title, labels:[], series:[{name, values:[]}] (pie/donut=1 series)`
       module: "utilities",
       // The CHART WORKFLOWS sequencing rule lives in ANALYTICS_RULES —
       // no longer sent every turn, so it rides in with this tool.
-      promptRules: [ANALYTICS_RULES, ANALYTICS_MODULE],
+      promptRules: [ANALYTICS_RULES],
       parameters: {
         type: "object",
         properties: {

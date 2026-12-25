@@ -1,0 +1,5 @@
+module: stock
+reports:
+  - key: stock_balance
+    native: Stock Balance
+    filters: { item: item_code, item_group: item_group, warehouse: warehouse, as_of_date: to_date }

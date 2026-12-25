@@ -1,0 +1,7 @@
+role: Stock User
+tools:
+  - item.list
+  - item.get
+  - sales_order.list
+  - sales_order.get
+  - stock.report.stock_balance

@@ -1,7 +1,7 @@
 import { MCPModule } from "../../core/types";
 import { REPORT_CONFIGS } from "../../config/reports.config";
 import { ENTITY_CONFIGS } from "../../config/entities.config";
-import { REPORT_RULES } from "../../systemPrompt/core/reports";
+import { REPORT_RULES } from "../../systemPrompt/blocks";
 
 /**
  * Same discipline as modules/documents/index.ts's document.get_pdf, one
@@ -18,8 +18,6 @@ import { REPORT_RULES } from "../../systemPrompt/core/reports";
  * which point the response is streamed straight to the HTTP client, not
  * routed back through this tool call or the model's context at all.
  */
-// Exported for relayReasoningEngine.ts's own report.generate dispatch —
-// the SAME real known-key sets, never a second copy that could drift.
 export const KNOWN_REPORT_KEYS = new Set(REPORT_CONFIGS.map((r) => r.reportKey));
 export const KNOWN_ENTITY_KEYS = new Set(ENTITY_CONFIGS.map((e) => e.entityKey));
 
@@ -67,15 +65,6 @@ Never use .list for "all" data. Use this instead. Returns download link only.`,
             return { error: `Unknown entityKey "${args?.entityKey}". Known entity keys: ${Array.from(KNOWN_ENTITY_KEYS).join(", ")}` };
           }
         } else if (source === "aggregate_query") {
-          // Real, explicit scope decision (2026-08-21): this source is
-          // built for the RELAY + plugin path (relayReasoningEngine.ts's
-          // own buildReportSpec, dispatched entirely in-process there,
-          // never reaching this handler for a relay tenant — see this
-          // module's own doc comment on report.generate's relay
-          // interception). The LOCAL /api/agent engine's own report-pdf
-          // route (reportGenerator.ts) has no aggregate fetch path yet —
-          // an honest "not yet" here is a strict improvement over either
-          // a silent wrong PDF or a confusing generic validation error.
           return { error: "A full aggregate/breakdown PDF isn't available on this local engine yet — try analytics.aggregate for the computed numbers, or ask again from the plugin." };
         } else {
           return { error: 'source must be "named_report", "entity_query", or "aggregate_query"' };

@@ -108,12 +108,6 @@ describe("buildEntityModule — update tool field description generation", () =>
   });
 });
 
-// Confirmed live 2026-08-12: sales_order.create fabricated a "warehouse"
-// value three retries in a row ("Main Warehouse", "FG Warehouse", "Rest Of
-// The World") — none real (this deployment's real ones are e.g. "Stores -
-// SEMPL"). itemFields is a flat string list with no per-field link
-// metadata, so "warehouse" got zero guidance even though a warehouse.list
-// tool already exists.
 describe("buildEntityModule — line item warehouse guidance", () => {
   const baseConfig: EntityConfig = {
     entityKey: "sales_order",
@@ -131,13 +125,9 @@ describe("buildEntityModule — line item warehouse guidance", () => {
     return parameters.properties.items.description as string;
   }
 
-  // 2026-08-23, explicit user request: shortened from the original essay
-  // (which named the exact fabricated guesses) to a short warning — the
-  // substance (real warehouse.list id, never a guessed name) is kept.
-  it("warns never to guess a warehouse name and points at warehouse.list", () => {
+  it("warns never to guess a warehouse name", () => {
     const description = createItemsDescription(baseConfig);
-    expect(description).toContain("real warehouse.list id");
-    expect(description).toMatch(/never a guessed name/i);
+    expect(description).toMatch(/never a guessed one/i);
   });
 
   it("says nothing about warehouses when the entity's line items don't have one", () => {

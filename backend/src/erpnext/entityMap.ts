@@ -1,48 +1,30 @@
 import { ENTITY_ALIASES } from "../config/entities.config";
-import { ErpNextEntityMapping } from "./entityMaps/types";
-import { CRM_MAP } from "./entityMaps/crm";
-import { SELLING_MAP } from "./entityMaps/selling";
-import { BUYING_MAP } from "./entityMaps/buying";
-import { STOCK_MAP } from "./entityMaps/stock";
-import { ACCOUNTING_MAP } from "./entityMaps/accounting";
-import { HR_MAP } from "./entityMaps/hr";
-import { MANUFACTURING_MAP } from "./entityMaps/manufacturing";
-import { PROJECTS_MAP } from "./entityMaps/projects";
-import { ASSETS_MAP } from "./entityMaps/assets";
-import { QUALITY_MAP } from "./entityMaps/quality";
-import { SUPPORT_MAP } from "./entityMaps/support";
-import { NOTIFICATIONS_MAP } from "./entityMaps/notifications";
+import { ERPNEXT_BINDINGS } from "./bindings.generated";
+import type { ErpNextEntityMapping } from "./types";
 
 export type { ErpNextEntityMapping };
 
 /**
- * THE translation table for ERPNext, ASSEMBLED from one file per
- * standard ERP module (erpnext/entityMaps/*.ts), mirroring
- * config/modules/*.entities.ts one-to-one. Every canonical entityKey
- * used anywhere in core/modules maps here to: which ERPNext doctype it
- * is, and how canonical field names correspond to ERPNext's native
- * field names. If ERPNext renames a field or you repoint an entity at
- * a different doctype, edit ONE small per-module file — no tool, no
- * renderer, no role policy entry is affected, because they all only
- * ever see canonical field names.
+ * How ERPNext stores each document of the model, from semantic/erpnext/ (the YAML bindings).
  *
- * To add a new module: create erpnext/entityMaps/<name>.ts matching
- * config/modules/<name>.entities.ts's entityKeys, import + spread it
- * below. Nothing else changes.
+ * "todo" is not a document the agent talks about and is not in the model: only
+ * core/erpnextNotificationSync.ts reads it, to show a person their ERPNext assignments.
  */
 export const ERPNEXT_ENTITY_MAP: Record<string, ErpNextEntityMapping> = {
-  ...CRM_MAP,
-  ...SELLING_MAP,
-  ...BUYING_MAP,
-  ...STOCK_MAP,
-  ...ACCOUNTING_MAP,
-  ...HR_MAP,
-  ...MANUFACTURING_MAP,
-  ...PROJECTS_MAP,
-  ...ASSETS_MAP,
-  ...QUALITY_MAP,
-  ...SUPPORT_MAP,
-  ...NOTIFICATIONS_MAP,
+  ...Object.fromEntries(Object.entries(ERPNEXT_BINDINGS).map(([key, b]) => [key, { ...b, fieldMap: { ...b.fieldMap } }])),
+  todo: {
+    doctype: "ToDo",
+    fieldMap: {
+      id: "name",
+      reference_type: "reference_type",
+      reference_name: "reference_name",
+      description: "description",
+      status: "status",
+      owner: "allocated_to",
+      modified: "modified",
+      date: "date",
+    },
+  },
 };
 
 /**
@@ -184,19 +166,6 @@ export function toCanonicalRow(entityKey: string, nativeRow: Record<string, any>
   if (!mapping) throw new Error(`No ERPNext entity mapping for "${entityKey}"`);
   const out: Record<string, any> = {};
   for (const [canonical, native] of Object.entries(mapping.fieldMap)) {
-    // Real bug found live 2026-08-21, the very first real test of a
-    // dotted CHILD-TABLE native field (e.g. "items.supplier_quotation" —
-    // see entityMaps/buying.ts's own doc comment): Frappe's own real
-    // result rows come back keyed by the BARE column name ("supplier_quotation"),
-    // never the full dotted path, even though the dotted string IS what
-    // you pass into `fields`/`filters`. Looking a dotted native value up
-    // by its own literal string against the raw row always missed,
-    // silently leaving the canonical field undefined on every row.
-    // Confirmed via a real end-to-end round trip against production
-    // data before this fix (payload had no source_supplier_quotation at
-    // all), then again after. Plain (non-dotted) fields are completely
-    // unaffected — the "." lookup only ever changes behavior when one
-    // is actually present.
     const rawKey = native.includes(".") ? native.slice(native.lastIndexOf(".") + 1) : native;
     out[canonical] = nativeRow[rawKey];
   }

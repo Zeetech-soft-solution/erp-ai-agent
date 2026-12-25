@@ -7,23 +7,6 @@ export interface CredentialedUser {
   designation?: string;
 }
 
-/**
- * The full list of real demo logins (Employee.user_id, set by
- * erpdatabuild's build/1_build_masters.py — see that repo's
- * user_credentials.md), for UI surfaces that need to offer "any real
- * employee" regardless of the calling tester's own ERPNext role — the
- * Email tab's Compose "To" picker and the "Email Send (test)" tab's "To"
- * picker (see routes/agent.routes.ts).
- *
- * Deliberately NOT going through the per-user entity/tool system
- * (employee.list): that's role-gated to the calling session's own ERPNext
- * permissions, and (per config/modules/hr/entities.ts's own comment) never
- * returns email on .list anyway, only on a per-record .get — an N+1 this
- * avoids entirely. Uses the same privileged service-account client
- * erpnextConnector.ts's getUserRoles()/getCompanyName() already use for
- * system introspection (getDocList's default client), not any one user's
- * personal credential.
- */
 let cache: { value: CredentialedUser[]; fetchedAt: number } | null = null;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 

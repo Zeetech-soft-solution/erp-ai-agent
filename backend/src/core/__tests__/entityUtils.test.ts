@@ -1,15 +1,12 @@
+import { MODEL_OBJECTS } from "../../config/semantic/model.generated";
 import { EntityUtils, resolveEntityKey, stripDottedPrefix, stripFieldQualifiers } from "../entityUtils";
 
 describe("EntityUtils.resolveEntityKey", () => {
   it("resolves natural-language aliases to the real entityKey", () => {
     expect(resolveEntityKey("invoice")).toBe("sales_invoice");
     expect(resolveEntityKey("invoices")).toBe("sales_invoice");
-    expect(resolveEntityKey("bill")).toBe("purchase_invoice");
     expect(resolveEntityKey("so")).toBe("sales_order");
-    expect(resolveEntityKey("po")).toBe("purchase_order");
-    expect(resolveEntityKey("quote")).toBe("quotation");
-    expect(resolveEntityKey("vendors")).toBe("supplier");
-    expect(resolveEntityKey("tickets")).toBe("issue");
+    expect(resolveEntityKey("products")).toBe("item");
   });
 
   it("is case-insensitive for aliases", () => {
@@ -20,10 +17,7 @@ describe("EntityUtils.resolveEntityKey", () => {
   it("returns a real entityKey unchanged — including ones outside the alias table", () => {
     expect(resolveEntityKey("sales_invoice")).toBe("sales_invoice");
     expect(resolveEntityKey("customer")).toBe("customer");
-    // proves validity is DERIVED from ENTITY_CONFIGS, not a hand-kept list
-    expect(resolveEntityKey("work_order")).toBe("work_order");
-    expect(resolveEntityKey("journal_entry")).toBe("journal_entry");
-    expect(resolveEntityKey("salary_slip")).toBe("salary_slip");
+    expect(resolveEntityKey("item")).toBe("item");
   });
 
   it("returns an unknown key unchanged so the caller's own error still fires", () => {
@@ -64,7 +58,7 @@ describe("EntityUtils.isValidEntity / getEntityConfig / realEntityKeys", () => {
   it("isValidEntity accepts real keys and resolvable aliases, rejects junk", () => {
     expect(EntityUtils.isValidEntity("sales_invoice")).toBe(true);
     expect(EntityUtils.isValidEntity("invoice")).toBe(true);
-    expect(EntityUtils.isValidEntity("work_order")).toBe(true);
+    expect(EntityUtils.isValidEntity("sales_order")).toBe(true);
     expect(EntityUtils.isValidEntity("nonsense")).toBe(false);
     expect(EntityUtils.isValidEntity("")).toBe(false);
   });
@@ -77,9 +71,7 @@ describe("EntityUtils.isValidEntity / getEntityConfig / realEntityKeys", () => {
 
   it("realEntityKeys is the full derived set (all modules), not a curated shortlist", () => {
     const keys = EntityUtils.realEntityKeys();
-    expect(keys.size).toBeGreaterThan(50);
-    expect(keys.has("purchase_order")).toBe(true);
-    expect(keys.has("attendance")).toBe(true);
+    expect([...keys].sort()).toEqual(MODEL_OBJECTS.map((o) => o.entityKey).sort());
     expect(keys.has("invoice")).toBe(false); // aliases are NOT real keys
   });
 });

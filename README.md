@@ -1,25 +1,23 @@
 # ERP Agent AI (Free / Self-Hosted)
 
-An extensible, role-based AI agent for ERP systems. This is the **free, open-source,
-self-hosted build**: the complete agent — the core engine (module registry,
-entity/workflow/report factories, auth, context assembly, LLM tool-calling loop), a
-working reference connector for **ERPNext**, full canonical doctype coverage across
-**all eleven standard ERP domains** (CRM, Selling, Buying, Stock, Accounting, HR,
-Manufacturing, Projects, Assets, Quality, Support), a real multi-role permission map,
-business-rule validation, the analytics toolbox (exact sums / counts / averages /
-correlations / charts, never model-estimated), named-report tools, PDF export, a
-document-scan pipeline, and a conditional, per-domain system prompt.
+A role-based AI agent for one company's ERP: free, open source, self-hosted. One server, connected directly to your own
+ERP, every call made as the signed-in person.
 
-It connects **directly** to your own ERP instance and runs as a single deployment for
-one organization. There is no relay, no multi-tenant layer, no subscription — a
-separately-licensed hosted SaaS build adds those on top of this same engine.
+The business is described once, in YAML, in a **semantic model**. The tools, the keywords that find them, the ERP mapping
+and the role permissions are built from it. The engine knows no document, no ERP field and no business rule.
 
-Sample prompts: `docs/SAMPLE_PROMPTS.md`. Self-hosted structure (agents, delegation, the
-question loops, document activity): `docs/SELF_HOSTED_STRUCTURE.md`.
+Four sample documents ship, bound to **ERPNext**: customer, item, sales order and sales invoice. They show the shape.
+Descriptions, business rules, prompt texts and the rest of your documents are yours to write, and adding one is a YAML
+file, not code.
+
+- The semantic model: [`backend/semantic/README.md`](backend/semantic/README.md)
+- Specialist agents and delegation: [`backend/agent/README.md`](backend/agent/README.md)
+- What is built and what is structure only: [`docs/SELF_HOSTED_STRUCTURE.md`](docs/SELF_HOSTED_STRUCTURE.md)
+- Prompts to try: [`docs/SAMPLE_PROMPTS.md`](docs/SAMPLE_PROMPTS.md)
 
 ## Screenshots
 
-Real agent output, signed in against a live ERPNext instance:
+Agent output against an ERPNext instance with more documents and reports in its model than the sample:
 
 | Outstanding invoice aging | Multi-chart dashboard (pie + bar + line) |
 |---|---|
@@ -34,21 +32,18 @@ Real agent output, signed in against a live ERPNext instance:
 - **Core engine** (`backend/src/core/`) — ERP-agnostic. Nothing here knows the word
   "ERPNext", a doctype name, or a native field name. `gateway.ts` is the single
   role-check + business-rule + execution point for every tool call.
-- **Generic factories** — `entityModuleFactory` turns one declarative `EntityConfig`
-  into `list/get/create/update` tools; `workflowToolFactory` turns a state-machine
-  transition into an ordinary gated tool; `reportModuleFactory` turns a `ReportConfig`
-  into a report tool. Adding an entity, a workflow, or a report is a config entry,
-  never a new route.
-- **Domain packs** (`backend/src/config/modules/<name>/{entity,rule,training}/`) —
-  canonical entity/field names, business rules, and training metadata for all eleven
-  domains. The ERPNext-specific translation lives entirely in
-  `backend/src/erpnext/entityMaps/<name>.ts`, mirrored one-to-one.
+- **Semantic model** (`backend/semantic/`): `model/` is the business in your own names, `erpnext/` is how ERPNext stores
+  it, with its roles and reports, and `company/` is your own additions. Checked and built by `npm run semantic:build`.
+- **Generic factories**: each document of the model becomes its `list/get/create/update/submit` tools, each process its
+  transition tools, each report a report tool.
+- **Specialist agents** (`backend/agent/agents/`, `backend/src/agentKit/`): an analytics and a report agent as samples.
+  The main agent hands them a task, or several at once; each works in its own narrowed scope, one level deep.
 - **Hand-written tool modules** (`backend/src/modules/`) — analytics, chart,
   data-table / SQL-style query, schema discovery, tool discovery, report generation,
-  inbox actions, payment entry, document PDF, external mailbox/helpdesk stubs.
-- **System prompt** (`backend/src/systemPrompt/`) — a thin always-on core plus
-  per-domain guidance selected by keyword, plus per-tool rule blocks attached to the
-  tools that need them.
+  document PDF, an external mailbox stub. Modules written for one document (payment entry, inbox, tickets) load only
+  when the model has that document.
+- **System prompt** (`backend/agent/prompts/`, `backend/src/systemPrompt/`): a thin core, the text of the domains a
+  question names, and blocks attached to the tools that need them. The assembly ships; the texts ship empty.
 - **Knowledge base (RAG)** (`backend/knowledge/`, `core/knowledgeStore.ts`,
   `modules/knowledge/`) — process documents chunked by section, embedded into pgvector,
   surfaced automatically as context and on demand through `knowledge.search`;
@@ -66,12 +61,9 @@ Real agent output, signed in against a live ERPNext instance:
 
 ## Adding your own ERP
 
-Write `<system>/<system>Connector.ts` implementing `SystemConnector` and
-`<system>/entityMaps/*.ts` mapping the canonical entity keys to that system's native
-objects/fields, register it in `config/system.config.ts`, set `SYSTEM_PROVIDER`.
-`entities.config.ts`, `roles.policy.ts`, every module, the gateway, the reasoning
-engine, the renderers, and both frontends are unaffected — they never knew which
-system they were talking to. `backend/src/sap/README.md` has the checklist.
+Write `src/<system>/<system>Connector.ts` implementing `SystemConnector`, and its bindings in `semantic/<system>/`, in the
+same shape as `semantic/erpnext/`. Register the connector in `config/system.config.ts` and set `SYSTEM_PROVIDER`. The
+model, the engine, every module and both frontends stay as they are. `backend/src/sap/README.md` has the checklist.
 
 ## License
 
@@ -82,7 +74,11 @@ license.
 ## Structure
 
 ```
-backend/       Node/TypeScript API server (core engine, config, connectors, routes)
+backend/
+  semantic/    The business in YAML: model, ERPNext bindings, your own additions
+  agent/       Prompt blocks and specialist agents in YAML
+  tools/       The build that checks the YAML and writes the generated files
+  src/         The server: engine, agents, connector, tools, routes
 frontend/
   admin/       Admin console (Vite + React)
   agent/       End-user chat/agent UI (Vite + React)
@@ -102,6 +98,6 @@ Fill in `backend/.env` (ERPNext URL + key, LLM key, `DATABASE_URL` with pgvector
 your Postgres in filename order, then `npm run dev`.
 
 See `docs/INSTALL.md` for the full step-by-step install (including installing ERPNext
-itself and backing up/restoring its data), `docs/ARCHITECTURE.md` for how modules,
-entities, and connectors fit together, `docs/TESTING_GUIDE.md` for the developer
+itself and backing up/restoring its data), `docs/ARCHITECTURE.md` for how the model,
+modules and connectors fit together, `docs/TESTING_GUIDE.md` for the developer
 quick-start, and `docs/SAMPLE_PROMPTS.md` for prompts to try once it's up.

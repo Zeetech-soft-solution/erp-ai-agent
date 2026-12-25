@@ -19,36 +19,11 @@ import { describeWorkflow } from "./workflow";
  * SapConnector implementing the same interface knows none of this.
  */
 
-// Confirmed live 2026-08-12: "highest paid employee" retried
-// analytics.aggregate on entityKey:"employee" three times with three
-// different field guesses ("salary", "ctc", "net_pay") — Employee
-// genuinely has none of these; compensation lives on the linked Salary
-// Structure Assignment (ctc) or a specific Salary Slip (net_pay), never
-// on Employee itself. A narrow, targeted map from a well-known wrong-
-// entity guess straight to the real answer, same "point at the real
-// answer instead of a doc file to re-read" philosophy as aggregate()'s
-// own generic error below — only extend this for confirmed-live
-// confusions, not speculative ones.
-const CROSS_ENTITY_FIELD_HINTS: Record<string, Record<string, string>> = {
-  employee: {
-    salary: 'For compensation, use salary_structure_assignment.ctc (or salary_slip.net_pay for a specific pay period) instead, with groupBy "employee".',
-    ctc: 'Use salary_structure_assignment.ctc instead, with groupBy "employee".',
-    net_pay: 'Use salary_slip.net_pay instead (a specific pay period), with groupBy "employee".',
-    pay: 'For compensation, use salary_structure_assignment.ctc (or salary_slip.net_pay for a specific pay period) instead, with groupBy "employee".',
-    compensation: 'Use salary_structure_assignment.ctc (or salary_slip.net_pay for a specific pay period) instead, with groupBy "employee".',
-  },
-};
-
-/** Pure message-builder for aggregate()'s "no native mapping" error —
- *  extracted (rather than left inline) so the CROSS_ENTITY_FIELD_HINTS
- *  redirect logic is directly unit-testable without touching axios/
- *  ERPNEXT_ENTITY_MAP, same discipline as toFilterTriple below. */
+/** aggregate()'s "no native mapping" error: names the real fields, so the model can correct itself. */
 export function buildNoNativeFieldMappingError(entityKey: string, field: string | undefined, validFields: string[]): string {
-  const redirect = CROSS_ENTITY_FIELD_HINTS[entityKey]?.[(field || "").toLowerCase()];
   return (
     `"${field}" has no native mapping for "${entityKey}" — the real canonical fields for this entity are: ` +
-    `${validFields.join(", ")}. Use one of those as "field".` +
-    (redirect ? ` ${redirect}` : "")
+    `${validFields.join(", ")}. Use one of those as "field".`
   );
 }
 
@@ -211,19 +186,6 @@ export class ErpNextConnector implements SystemConnector {
     if (params?.sortBy && !nativeSortField) {
       console.warn(`[erpnextConnector] "${params.sortBy}" has no native mapping for "${entityKey}" — sortBy ignored`);
     }
-    // "name" (this doctype's real primary key) is ALWAYS appended as a
-    // secondary sort key — confirmed live: two identical calls (same
-    // entity/filters/limit, no sortBy given) returned two DIFFERENT sets
-    // of matching rows a few messages apart in the same conversation
-    // ("4 quotations" that weren't the same 4 quotations). Root cause:
-    // with no order_by, ERPNext falls back to its own default (typically
-    // "modified desc"), and erpdatabuild's bulk-generated records share
-    // near-identical/identical "modified" timestamps — a tie with no
-    // deterministic tiebreaker means which rows land inside a LIMIT is
-    // not guaranteed stable across separate query executions. "name" is
-    // unique per row by construction, so appending it as a tiebreaker
-    // costs nothing when the primary sort already disambiguates, and
-    // makes every list() call fully deterministic when it doesn't.
     const orderBy = nativeSortField
       ? `${nativeSortField} ${params?.sortDir || "desc"}, name asc`
       : "modified desc, name asc";
@@ -261,19 +223,6 @@ export class ErpNextConnector implements SystemConnector {
     return canonicalRows;
   }
 
-  // Customer/Supplier's own phone/email fields (mobile_no/email_id) are
-  // Read Only mirrors ERPNext computes from the linked primary Contact -
-  // and in this deployment's data they were never populated, because
-  // erpdatabuild links customer_primary_contact/supplier_primary_contact
-  // via a raw frappe.db.set_value (bypassing the controller hook that
-  // would normally sync the mirror). Confirmed live 2026-08-09: 0 of 140
-  // Customers, 0 of 70 Suppliers have mobile_no/email_id set, while the
-  // linked Contact itself genuinely has real phone/email data (see
-  // entityMaps/crm.ts's contact.phone fix, same session). Rather than
-  // permanently show blank, get() (not list() - this is a single extra
-  // lookup, fine for one record, not for a whole page of them) falls
-  // back to the primary Contact's real phone/email when the header
-  // field is empty.
   private static readonly PRIMARY_CONTACT_FIELD: Record<string, string> = {
     customer: "customer_primary_contact",
     supplier: "supplier_primary_contact",
@@ -290,28 +239,6 @@ export class ErpNextConnector implements SystemConnector {
     } catch {
       // Primary contact missing/inaccessible - leave phone/email blank
       // rather than fail the whole customer/supplier fetch over it.
-    }
-  }
-
-  /**
-   * Employee's "email" canonical field already maps directly to
-   * "user_id" (see entityMaps/hr.ts — its value already IS the real
-   * email, no lookup needed). Phone has no equivalent shortcut: it lives
-   * on the linked User's own "mobile_no", not any field on Employee
-   * itself (Employee's own cell_number/company_email are confirmed 0/96
-   * populated in this dataset). Same get()-only-not-list() cost
-   * reasoning as backfillPrimaryContactInfo above — one extra lookup per
-   * record is fine, a whole page of them is not.
-   */
-  private async backfillEmployeePhone(canonical: Record<string, any>, nativeRow: Record<string, any>, credential: UserCredential): Promise<void> {
-    const userId = nativeRow.user_id;
-    if (!userId || canonical.phone) return;
-    try {
-      const user = await getDoc("User", userId, this.clientFor(credential, undefined, { read: true }));
-      canonical.phone = user.mobile_no || user.phone || undefined;
-    } catch {
-      // Linked user missing/inaccessible - leave phone blank rather than
-      // fail the whole employee fetch over it.
     }
   }
 
@@ -391,9 +318,6 @@ export class ErpNextConnector implements SystemConnector {
     const canonical = toCanonicalRow(entityKey, row);
     if ((entityKey === "customer" || entityKey === "supplier") && (!canonical.phone || !canonical.email)) {
       await this.backfillPrimaryContactInfo(entityKey, canonical, row, credential);
-    }
-    if (entityKey === "employee") {
-      await this.backfillEmployeePhone(canonical, row, credential);
     }
     if (DOCUMENT_LINK_MAP[entityKey]) {
       await this.backfillDocumentLinks(entityKey, [canonical], credential);
@@ -693,7 +617,9 @@ export class ErpNextConnector implements SystemConnector {
     const mapping = ERPNEXT_REPORT_MAP[reportKey];
     if (!mapping) throw new Error(`No ERPNext report mapping for "${reportKey}"`);
 
-    const nativeFilters: Record<string, any> = { ...mapping.defaultFilters };
+    // ERPNext's reports ask for a company; one client's agent works in one company.
+    const company = appConfig.erpnext.company || (await this.getCompanyName());
+    const nativeFilters: Record<string, any> = { ...(company ? { company } : {}), ...mapping.defaultFilters };
     for (const [canonical, value] of Object.entries(filters || {})) {
       const native = mapping.filterFieldMap[canonical];
       if (native) nativeFilters[native] = value;
@@ -794,17 +720,6 @@ export class ErpNextConnector implements SystemConnector {
     const derived = await client.post("/api/method/erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry", body);
     const paymentEntryDoc = derived.data?.message;
     if (!paymentEntryDoc) throw new Error(`ERPNext did not return a payment entry template for invoice "${invoiceId}"`);
-    // Confirmed live 2026-08-17: get_payment_entry() derives the receiving
-    // account/currency/allocation correctly but does NOT fill reference_no/
-    // reference_date — ERPNext's own real-time validation rejects an
-    // insert without them whenever the derived receiving account is a bank
-    // account (only a plain Cash account is exempt). erpdatabuild's own
-    // historical simulation (business_day_engine.py's make_payment_for_invoice)
-    // hits this exact same requirement and resolves it with an
-    // auto-generated reference tied to the invoice itself, never a fake
-    // cheque/transaction number presented as real — same convention here,
-    // for consistency with how every other real Payment Entry in this
-    // company's data was actually created.
     const today = new Date().toISOString().slice(0, 10);
     const payload = {
       doctype: "Payment Entry",

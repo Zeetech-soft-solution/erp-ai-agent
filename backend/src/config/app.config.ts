@@ -7,15 +7,6 @@ import { types as pgTypes } from "pg";
 // otherwise `a + b` on two bigint columns is string concatenation.
 pgTypes.setTypeParser(20, (val: string) => parseInt(val, 10));
 
-/**
- * Central switchboard. Enabling/disabling a module or swapping a provider
- * is an env var change, not a code change — bootstrap.ts reads this file
- * to decide what to wire up.
- *
- * Free tier: single-tenant, self-hosted, direct connection to the ERP.
- * No relay, no multi-tenant billing, no platform-admin console — those
- * live only in the paid SaaS build.
- */
 export const appConfig = {
   port: Number(process.env.PORT || 4000),
 
@@ -25,7 +16,7 @@ export const appConfig = {
   // flags for the generic factories, not real module dirs.
   activeModules: (
     process.env.ACTIVE_MODULES ||
-    "context,tickets,email,project_issue,document,analytics,chart,report_generate,payment_entry_actions,inbox_actions,schema_search,data_server,entities,workflows,reports"
+    "context,tickets,email,project_issue,document,analytics,chart,report_generate,payment_entry_actions,inbox_actions,schema_search,data_server,knowledge,trends,agents,entities,workflows,reports"
   ).split(","),
 
   // Roles allowed into the admin interface — separate trust boundary from
@@ -54,6 +45,8 @@ export const appConfig = {
 
   erpnext: {
     baseUrl: process.env.ERPNEXT_BASE_URL || "",
+    // The company reports run for. Empty = the first company of the ERPNext site.
+    company: process.env.ERPNEXT_COMPANY || "",
     apiKey: process.env.ERPNEXT_API_KEY || "",
     apiSecret: process.env.ERPNEXT_API_SECRET || "",
     // Verifies the X-Frappe-Webhook-Signature header on inbound
